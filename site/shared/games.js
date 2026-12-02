@@ -70,7 +70,7 @@ export const GAMES = [
     // Locked until this moment (Turkey's time). Until then the front page and the child's page show a chained card, /oyna and the
     // game's own page show the lock, and nothing opens by itself on Friday: after the moment the lock is simply gone. A client-side
     // date check (lockOf below): good enough for children, and the teacher opens it early (see site/README.md, "Locked games").
-    opens: '2026-12-04T00:00:00+03:00',
+    opens: '2026-12-04T12:00:00+03:00',          // Friday noon, Turkey's time (the owner's choice, 2026-12-02)
     // The game has five leagues (its teams.json: 1 = Gold ... 5 = Village). stages = their names, lowest first: the child's page draws one
     // meter step per league. A new league or season in the game: raise stages / update league below, then publish the site (see README).
     stages: ['Village', 'Town', 'City', 'Silver', 'Gold'],

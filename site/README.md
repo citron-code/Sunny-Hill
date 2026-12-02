@@ -35,7 +35,7 @@ A game that renames its save key would lose the cloud copy's link to it: keep th
 
 ## Locked games (a game that opens on a day)
 
-A game entry in `shared/games.js` can have `opens: '2026-12-04T00:00:00+03:00'` (Turkey's time, always +03:00). Until that moment:
+A game entry in `shared/games.js` can have `opens: '2026-12-04T12:00:00+03:00'` (Turkey's time, always +03:00). Until that moment:
 
 - the front page's game window and the child's page show the game's picture dimmed, two chains across it (`img/px/chains.svg`), a padlock (`img/px/padlock.svg`), "OPENS FRIDAY" and "in 2 days"; the button is disabled (`util.js` `lockDress`, `site.css` `.locked`; the art is drawn in `tools/make-pixels.mjs`);
 - `/oyna?oyun=<id>` shows the same lock instead of reading any save;

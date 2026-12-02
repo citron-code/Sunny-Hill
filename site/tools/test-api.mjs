@@ -153,12 +153,13 @@ check(r.status === 401, 'old login ended', r.status);
 r = await A('POST', '/api/login', { username: 'alik', pin: pin2 });
 check(r.status === 200, 'new PIN works', r);
 
-// ---- a locked game's moment (Word Cup opens on Friday 2026-12-04 at 00:00 in Turkey) and its summary line
+// ---- a locked game's moment (Word Cup opens on Friday 2026-12-04 at 12:00 in Turkey) and its summary line
 const WC = gameById('word-cup'), at = (t) => Date.parse(t);
 check(WC && WC.keys.includes('wordcup.career'), 'word-cup is in the list');
 check(lockOf(WC, at('2026-12-02T20:00:00+03:00')).days === 2 && lockOf(WC, at('2026-12-02T20:00:00+03:00')).weekday === 'FRIDAY', 'lock: 2 days, FRIDAY', lockOf(WC, at('2026-12-02T20:00:00+03:00')));
 check(lockOf(WC, at('2026-12-03T23:59:59+03:00')).locked === true && lockOf(WC, at('2026-12-03T23:59:59+03:00')).days === 1, 'lock: still locked one second before');
-check(lockOf(WC, at('2026-12-04T00:00:00+03:00')).locked === false && lockOf(WC, at('2027-01-01T00:00:00Z')).locked === false, 'lock: open from Friday 00:00');
+check(lockOf(WC, at('2026-12-04T11:59:59+03:00')).locked === true && lockOf(WC, at('2026-12-04T11:59:59+03:00')).days === 0, 'lock: still locked one second before noon');
+check(lockOf(WC, at('2026-12-04T12:00:00+03:00')).locked === false && lockOf(WC, at('2027-01-01T00:00:00Z')).locked === false, 'lock: open from Friday 12:00');
 check(lockOf(gameById('sunny-hill')).locked === false, 'a game with no "opens" is never locked');
 const career = (o) => JSON.stringify(Object.assign({ version: 2, team: 'lions', points: 0, seasons: 2, score: 840 }, o));
 check(summaryOf(WC, { 'wordcup.career': career() }) === 'Gold League · Season 3 · Score 840', 'word-cup summary', summaryOf(WC, { 'wordcup.career': career() }));

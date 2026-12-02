@@ -39,7 +39,7 @@ export function lockDress(el, L) {
   el.querySelector('.when b').textContent = w.head;
   el.querySelector('.when small').textContent = w.sub;
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', 'Locked. ' + w.head.toLowerCase() + ', ' + w.sub + '.');
+  el.setAttribute('aria-label', 'Locked. Opens ' + w.head.charAt(6) + w.head.slice(7).toLowerCase() + ', ' + w.sub + '.');
   return el;
 }
 // the page that shows a lock reloads itself when the moment comes (a day or two ahead: far below setTimeout's limit)
