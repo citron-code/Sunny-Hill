@@ -30,7 +30,7 @@ export function registerSW() {
    (.scr on the front page, .cover on the child's page and on /oyna) with the chains, the padlock and "OPENS FRIDAY" (site.css: .locked). */
 export function lockWords(L) {
   const d = L.days;
-  return { head: 'OPENS ' + L.weekday, sub: d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days' };
+  return { head: 'OPENS ' + L.weekday, sub: 'at ' + L.at + ' · ' + (d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days') };
 }
 export function lockDress(el, L) {
   const w = lockWords(L);

@@ -145,7 +145,7 @@ async function main() {
       const w = lockWords(L);
       lockDress($('cover'), L);
       reloadAtOpening(L);
-      return say(g.title + ' is not open yet. It opens on ' + w.head.charAt(6) + w.head.slice(7).toLowerCase() + ' (' + w.sub + ').', [{ t: 'Back to games', href: '/' }]);
+      return say(g.title + ' is not open yet. It opens on ' + w.head.charAt(6) + w.head.slice(7).toLowerCase() + ' ' + w.sub + '.', [{ t: 'Back to games', href: '/' }]);
     }
   }
   if (q.get('r') === '1' && Date.now() - Number(S.get('oyunSitesi.r.' + g.id) || 0) < 15000) {

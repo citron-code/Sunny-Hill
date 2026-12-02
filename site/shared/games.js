@@ -105,7 +105,7 @@ export function lockOf(g, now) {
   if (now == null) now = Date.now();
   if (!t || now >= t) return { locked: false };
   const H3 = 3 * 3600000, day = (x) => Math.floor((x + H3) / 86400000);
-  return { locked: true, opens: t, days: day(t) - day(now), weekday: ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(t + H3).getUTCDay()] };
+  return { locked: true, opens: t, at: new Date(t + H3).toISOString().slice(11, 16), days: day(t) - day(now), weekday: ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(t + H3).getUTCDay()] };
 }
 
 export function ownsKey(g, k) {
