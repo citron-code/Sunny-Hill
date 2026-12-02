@@ -75,3 +75,14 @@ CREATE TABLE IF NOT EXISTS kv (
   k TEXT PRIMARY KEY,
   v TEXT NOT NULL
 ) WITHOUT ROWID;
+
+-- Word Cup's class board (ready, not used by the game yet): one row per student, the word score and a small look to draw the player.
+-- name = the first name shown (names.js boardName; no real names are kept). The class is NOT copied here: it is read from students.cls
+-- when the board is asked for, so a class change by the teacher is right at once. A row goes with its student (server/api.js tDelete).
+CREATE TABLE IF NOT EXISTS wordcup_board (
+  student_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL DEFAULT 0,
+  look TEXT NOT NULL DEFAULT '{}',     -- {skin, hair, style, gender, number}: only these, cleaned by the server
+  updated_at INTEGER NOT NULL
+);

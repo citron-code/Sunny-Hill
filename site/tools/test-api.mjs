@@ -1,6 +1,8 @@
 /* The server's short test: node tools/test-api.mjs
    Accounts, PIN locks, saves and conflicts, backups, old saves from the old address, the teacher's tools. */
 import { startDev } from './dev.mjs';
+import { gameById, lockOf, summaryOf } from '../shared/games.js';
+import { boardName, surnameInitial } from '../shared/names.js';
 
 const s = await startDev({ port: 8797, oldPort: 8798 });
 let failed = 0, passed = 0;
@@ -151,15 +153,73 @@ check(r.status === 401, 'old login ended', r.status);
 r = await A('POST', '/api/login', { username: 'alik', pin: pin2 });
 check(r.status === 200, 'new PIN works', r);
 
+// ---- a locked game's moment (Word Cup opens on Friday 2026-12-04 at 00:00 in Turkey) and its summary line
+const WC = gameById('word-cup'), at = (t) => Date.parse(t);
+check(WC && WC.keys.includes('wordcup.career'), 'word-cup is in the list');
+check(lockOf(WC, at('2026-12-02T20:00:00+03:00')).days === 2 && lockOf(WC, at('2026-12-02T20:00:00+03:00')).weekday === 'FRIDAY', 'lock: 2 days, FRIDAY', lockOf(WC, at('2026-12-02T20:00:00+03:00')));
+check(lockOf(WC, at('2026-12-03T23:59:59+03:00')).locked === true && lockOf(WC, at('2026-12-03T23:59:59+03:00')).days === 1, 'lock: still locked one second before');
+check(lockOf(WC, at('2026-12-04T00:00:00+03:00')).locked === false && lockOf(WC, at('2027-01-01T00:00:00Z')).locked === false, 'lock: open from Friday 00:00');
+check(lockOf(gameById('sunny-hill')).locked === false, 'a game with no "opens" is never locked');
+const career = (o) => JSON.stringify(Object.assign({ version: 2, team: 'lions', points: 0, seasons: 2, score: 840 }, o));
+check(summaryOf(WC, { 'wordcup.career': career() }) === 'Gold League · Season 3 · Score 840', 'word-cup summary', summaryOf(WC, { 'wordcup.career': career() }));
+check(summaryOf(WC, { 'wordcup.career': career({ team: 'muddy', seasons: 0, score: 0 }) }) === 'Village League · Season 1 · Score 0', 'word-cup summary: a new career');
+check(summaryOf(WC, {}) === '' && summaryOf(WC, { 'wordcup.career': '{oops' }) === '', 'word-cup summary: no save, broken save');
+check(boardName('caglas2') === 'Cagla' && boardName('alik') === 'Ali' && surnameInitial('alik') === 'K.', 'board names: first name only');
+
+// ---- Word Cup's class board (ready, not used by the game yet)
+r = await T('POST', '/api/teacher/login', { password: 'ogretmen-test' });
+r = await T('GET', '/api/teacher/me');
+check(r.status === 200 && r.data.ok === true, 'teacher/me: the teacher');
+r = await A2('GET', '/api/teacher/me');
+check(r.status === 401, 'teacher/me: a student is not the teacher', r.status);
+r = await A2('GET', '/api/wordcup/board');
+check(r.status === 401 || r.status === 200, 'board: asked');
+r = await client()('GET', '/api/wordcup/board');
+check(r.status === 401, 'board: no login, no board', r.status);
+r = await A('POST', '/api/login', { username: 'alik', pin: pin2 });
+r = await B('POST', '/api/login', { username: 'aysed', pin: ayse.pin });
+const Cc = client();
+r = await Cc('POST', '/api/login', { username: 'alik2', pin: made[2].pin });
+r = await A('GET', '/api/wordcup/board');
+check(r.status === 200 && r.data.cls === '2-A' && r.data.students.length === 0, 'board: empty at first', r.data);
+r = await A('POST', '/api/wordcup/board', { score: 'x' });
+check(r.status === 400, 'board: a score must be a number', r);
+r = await A('POST', '/api/wordcup/board', { score: 120.7, look: { skin: 'tan', hair: 'black', style: 'spiky', gender: 'boy', number: 7, evil: '<b>', extra: { a: 1 } } });
+check(r.status === 200, 'board: save a score', r);
+r = await B('POST', '/api/wordcup/board', { score: 300, look: { skin: 'deep', hair: 'ginger', style: 'long', gender: 'girl', number: 99 } });
+r = await Cc('POST', '/api/wordcup/board', { score: 50, look: { skin: 'X Y!', number: 1000 } });
+r = await A('POST', '/api/wordcup/board', { score: 120, look: { skin: 'tan', hair: 'black', style: 'spiky', gender: 'boy', number: 7 } });
+r = await B('GET', '/api/wordcup/board');
+const mine = r.data.students.find((x) => x.score === 120);
+check(r.data.students.length === 2 && r.data.students[0].score === 120 && mine && mine.name === 'Ali K.' && JSON.stringify(Object.keys(mine.look).sort()) === '["gender","hair","number","skin","style"]' && mine.look.number === 7,
+  'board: the others, best first, a look of five fields, twins told apart', r.data);
+check(!JSON.stringify(r.data).includes('alik') && !JSON.stringify(r.data).includes('aysed') && r.data.students.every((x) => !('username' in x) && !('id' in x)), 'board: no usernames or ids go out');
+r = await A('GET', '/api/wordcup/board');
+check(r.data.students.length === 2 && r.data.students[0].name === 'Ayse' && r.data.students[0].score === 300 && r.data.students[1].name === 'Ali K.' && r.data.students[1].score === 50 && r.data.students[1].look.skin === 'tan' && r.data.students[1].look.number === 10,
+  'board: the caller is not in their own list; a bad look becomes the usual one', r.data);
+const wrote = s.env.DB.sqlite.prepare('SELECT updated_at FROM wordcup_board WHERE student_id = ?').get(aliId);
+await new Promise((ok) => setTimeout(ok, 15));
+await A('POST', '/api/wordcup/board', { score: 120, look: { skin: 'tan', hair: 'black', style: 'spiky', gender: 'boy', number: 7 } });
+check(s.env.DB.sqlite.prepare('SELECT updated_at FROM wordcup_board WHERE student_id = ?').get(aliId).updated_at === wrote.updated_at, 'board: an unchanged score is not written again');
+r = await T('POST', '/api/teacher/students', { cls: '', usernames: ['Nora Z'] });
+const nz = r.data.created[0], NZ = client();
+await NZ('POST', '/api/login', { username: 'noraz', pin: nz.pin });
+await NZ('POST', '/api/wordcup/board', { score: 5 });
+r = await NZ('GET', '/api/wordcup/board');
+check(r.status === 200 && r.data.students.length === 0 && r.data.cls === '', 'board: a child with no class sees no board', r.data);
+
 // ---- class move, delete
 r = await T('POST', '/api/teacher/class', { id: ayseId, cls: '2-B' });
 r = await T('GET', '/api/teacher/students');
 check(r.data.students.find((x) => x.id === ayseId).cls === '2-B', 'class changed', r.data);
+r = await A('GET', '/api/wordcup/board');
+check(r.data.students.every((x) => x.name !== 'Ayse'), 'board: a class change takes effect at once', r.data);
 r = await T('POST', '/api/teacher/delete', { id: ayseId });
 r = await B('GET', '/api/me');
 check(r.status === 401, 'deleted account is gone', r.status);
 const left = s.env.DB.sqlite.prepare('SELECT (SELECT COUNT(*) FROM save_keys WHERE student_id = ?) + (SELECT COUNT(*) FROM backups WHERE student_id = ?) AS n').get(ayseId, ayseId);
 check(left.n === 0, 'its saves and backups are gone', left);
+check(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM wordcup_board WHERE student_id = ?').get(ayseId).n === 0, 'its board row is gone too');
 
 // ---- the teacher logs out
 r = await T('POST', '/api/teacher/logout', {});

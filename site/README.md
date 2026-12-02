@@ -32,3 +32,36 @@ The games are copied in as they are published, with one script tag added; their 
 Adding a game: add it to `shared/games.js` (its save keys), to `SOURCES` in `build.mjs` (where it comes from, strings it must contain), and a cover in `public/img/`.
 
 A game that renames its save key would lose the cloud copy's link to it: keep the keys in `games.js` in step (the build stops when they are missing).
+
+## Locked games (a game that opens on a day)
+
+A game entry in `shared/games.js` can have `opens: '2026-12-04T00:00:00+03:00'` (Turkey's time, always +03:00). Until that moment:
+
+- the front page's game window and the child's page show the game's picture dimmed, two chains across it (`img/px/chains.svg`), a padlock (`img/px/padlock.svg`), "OPENS FRIDAY" and "in 2 days"; the button is disabled (`util.js` `lockDress`, `site.css` `.locked`; the art is drawn in `tools/make-pixels.mjs`);
+- `/oyna?oyun=<id>` shows the same lock instead of reading any save;
+- the game's own page (`/oyun/<id>/`) stops before its first script runs and goes to `/oyna`, which shows the lock (`src/oyun-sitesi.js`, in `bridge()`).
+
+It is a date check on the child's own device (`lockOf` in `games.js`, `Date.now()`): fine for children, but a child who sets the clock of the tablet forward gets in, and the game's file can be read by someone who looks for it. From the moment it simply opens, with no new publish; a page that is open when the moment comes reloads itself. After that `opens` can stay in `games.js` (it does nothing) or be deleted at the next change.
+
+**The teacher opens it early**: be logged in at `/ogretmen` in the same browser (`GET /api/teacher/me`: the teacher's cookie), then log in as a test child on the site and play as usual. The lock disappears for that browser while the teacher session lasts (the child's page shows the game with a note; `/oyna` marks the tab so the game's page lets it in). No link or flag exists that a child could pass around. Test the moment itself with `lockOf(game, time)` in `tools/test-api.mjs`; there is no URL or setting that moves the date.
+
+A game that is new on the site (`noOld: true` in `games.js`) never asks about an "old save" and has no "Get my old save" button.
+
+## Word Cup's class board (ready, not wired)
+
+The table and the two calls exist, and nothing in the game or the site uses them yet (`WC.board.use({ demo: false, list, submit })` in the game's `js/career/board.js` is the hook that will).
+
+**Table** `wordcup_board` (`schema.sql`; made by `node site/yayinla.mjs --tablolar`): `student_id` (primary key, one row per student), `name` (the first name shown), `score`, `look` (JSON), `updated_at`. The class is not stored here: it is read from `students.cls` when the board is asked for, so a class change by the teacher is right at once. The row is deleted with the student (`tDelete`).
+
+**Who is shown, and how**: the first name only. The site keeps no real names, so `names.js` `boardName` takes it from the username (first name + the surname's first letter + maybe a number): `caglas2` is `Cagla`. If two children of one class share a first name, both get the letter: `Ali K.`, `Ali B.`. No username, no id, no PIN goes out. (The child's own player name in the game never leaves the browser; it is not used.) An account made from a first name alone would lose its last letter: make accounts from the full name.
+
+**Calls** (both need the child's login cookie; `Content-Type: application/json`; `POST` only from the site's own pages):
+
+- `GET /api/wordcup/board` -> `{ "cls": "2-A", "students": [ { "name": "Ayse", "score": 840, "look": { "skin": "tan", "hair": "black", "style": "spiky", "gender": "boy", "number": 7 } } ] }`. The other children of the caller's class who have a score, best first (on a tie the one who got there first), at most 60, never the caller. This is exactly what `board.use`'s `list(done)` wants: `done(r.data.students)`. A child with no class gets `students: []` (children without a class are not one big class). 401 when not logged in.
+- `POST /api/wordcup/board` with `{ "score": 840, "look": { "skin", "hair", "style", "gender", "number" } }` -> `{ "ok": true }`. The caller's own row (the id comes from the login) is written, and only when something changed. `score` is rounded and kept between 0 and 1000000; `look` is cleaned to those five fields (words of 1-12 small letters, `gender` `boy` or `girl`, `number` 1-99), anything else becomes the usual value. This is what `submit(career)` sends: `{ score: career.score, look: { skin, hair, style, gender, number } from career.player }`; call it when the word score changes, at most every few seconds (one write for each answer would be wasteful on D1), and again when the game starts. 400 when `score` is not a number.
+
+Before wiring: `gizlilik.html` should say that a child's first name and word score are shown to the class. Until the table exists on Cloudflare (`yayinla.mjs --tablolar`), the calls fail with 500; deleting a student works either way.
+
+## Word Cup (game files)
+
+`games/word-cup.html` is a copy of Word Cup's own `dist/wordcup.html` (made in `Desktop\Word Cup` with `node tools/build.mjs`; copied from its commit 8a675ac). One self-contained file: no music or other files. To update it: build it there, copy it over `games/word-cup.html`, publish. `build.mjs` checks its four save keys and every team id that `games.js` `WORD_CUP_LEAGUE` knows (the summary line "Gold League · Season 3 · Score 840" needs the team's league: if the game's `data/teams.json` changes, change that table too). The five leagues are the child's progress meter (`stages` in `games.js`); a new league means one more entry there.

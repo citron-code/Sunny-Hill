@@ -25,3 +25,25 @@ export function ago(t, lang) {          // 'en' on the children's pages (English
 export function registerSW() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
+
+/* A game that has not opened yet (games.js: opens; lockOf says when): dresses a 16:9 screen that already holds the game's picture
+   (.scr on the front page, .cover on the child's page and on /oyna) with the chains, the padlock and "OPENS FRIDAY" (site.css: .locked). */
+export function lockWords(L) {
+  const d = L.days;
+  return { head: 'OPENS ' + L.weekday, sub: d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days' };
+}
+export function lockDress(el, L) {
+  const w = lockWords(L);
+  el.classList.add('locked');
+  el.insertAdjacentHTML('beforeend', '<i class="chains" aria-hidden="true"></i><i class="padlock" aria-hidden="true"></i><p class="when"><b></b><small></small></p>');
+  el.querySelector('.when b').textContent = w.head;
+  el.querySelector('.when small').textContent = w.sub;
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', 'Locked. ' + w.head.toLowerCase() + ', ' + w.sub + '.');
+  return el;
+}
+// the page that shows a lock reloads itself when the moment comes (a day or two ahead: far below setTimeout's limit)
+export function reloadAtOpening(L) {
+  const ms = L.opens - Date.now() + 1500;
+  if (ms > 0 && ms < 2000000000) setTimeout(() => location.reload(), ms);
+}
