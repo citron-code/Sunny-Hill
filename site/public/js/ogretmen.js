@@ -225,12 +225,12 @@ async function create() {
 const site = () => location.origin;
 const host = () => location.host;
 const link = (c) => `${site()}/#g=${c.username}.${c.pin}`;
-function parentMessage(c) {          // for WhatsApp: Turkish, first person singular, plain text
+function parentMessage(c) {          // to paste into any message: Turkish, first person singular, plain text
   const nm = nameOf(c.username);
   return `Merhaba,\n${nm ? nm + ' için ' : ''}${CONFIG.name} İngilizce oyun sitesi giriş bilgileri aşağıdadır.\n\n` +
     `Site: ${site()}\nKullanıcı adı: ${c.username}\nŞifre: ${c.pin}\n\nTek dokunuşla giriş: ${link(c)}\n\n` +
     'Oyunlar kaydı artık sitede tutuyor; hangi cihazdan girilirse girilsin kaldığı yerden devam eder. ' +
-    'Daha önce eski bağlantıdan oynandıysa, o cihazda ilk girişte "Get my old save" düğmesine basmanız yeterli.\n\n' +
+    'Daha önce eski bağlantıdan oynandıysa, o cihazda ve aynı tarayıcıda oyunu açınca "Yes, get my old save" düğmesine basmanız yeterli.\n\n' +
     'Bu bilgileri başkalarıyla paylaşmamanızı rica ederim.\n\nELT Batuhan Teacher';
 }
 
@@ -257,7 +257,7 @@ $('kcards').addEventListener('click', async (e) => {
   if (!b) return;
   const c = cards()[Number(b.dataset.c)];
   const text = b.dataset.a === 'msg' ? parentMessage(c) : link(c);
-  try { await navigator.clipboard.writeText(text); toast('Kopyalandı. WhatsApp\'a yapıştırabilirsiniz.'); } catch (err) { prompt('Kopyalayın:', text); }
+  try { await navigator.clipboard.writeText(text); toast('Kopyalandı. Mesajınıza yapıştırabilirsiniz.'); } catch (err) { prompt('Kopyalayın:', text); }
 });
 $('print').addEventListener('click', () => { tab('cards'); window.print(); });
 $('clearCards').addEventListener('click', () => {
