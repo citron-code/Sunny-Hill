@@ -10,7 +10,8 @@ import { GAMES } from './games.js';
 export const PLACES = [
   { game: 'pocket-quest', x: 330, w: 330, draw: bluebird },                  // Pocket Quest: Bluebird School
   { game: 'sunny-hill', x: 860, w: 440, back: sunnySea, draw: sunnyPier, sea: true },          // Sunny Hill: its island across a bay
-  { game: null, x: 1500, w: 200, draw: nextGame },                           // the next game: a plot waiting for it
+  { game: 'word-cup', x: 1480, w: 220, draw: wordCup },                      // Word Cup: a football pitch with a goal
+  { game: null, x: 1720, w: 200, draw: nextGame },                           // the next game: a plot waiting for it
 ];
 export const LOOP = 1920;          // the valley's length in the world's pixels; then it starts again
 
@@ -175,6 +176,19 @@ function nextGame(g, pl) {          // a plot with a little fence, waiting for t
   PQW.fence(g, pl.x + 10, pl.x + 64, GY); PQW.fence(g, pl.x + pl.w - 64, pl.x + pl.w - 10, GY);
   sign(g, gx - 34, GY, 'Coming soon', '#b87b47', { color: '#fff4c8' });
   PQW.bush(g, pl.x + pl.w - 4, GY, 22);
+}
+
+function wordCup(g, pl) {          // Word Cup: a little football pitch, a goal with its net, a ball, and the game's sign
+  const gm = gameOf(pl.game), INK = PX.INK, gx = pl.x + 138;
+  rect(g, '#ffffff', pl.x + 8, GY - 1, pl.w - 16, 1);          // the touchline
+  rect(g, INK, gx - 2, GY - 38, 5, 38); rect(g, INK, gx + 62, GY - 38, 5, 38); rect(g, INK, gx - 2, GY - 40, 69, 4);          // the goal's frame
+  rect(g, '#ffffff', gx - 1, GY - 37, 3, 37); rect(g, '#ffffff', gx + 63, GY - 37, 3, 37); rect(g, '#ffffff', gx - 1, GY - 39, 67, 2);
+  for (let x = gx + 3; x < gx + 62; x += 4) rect(g, 'rgba(255,255,255,0.5)', x, GY - 36, 1, 36);          // the net
+  for (let y = GY - 34; y < GY; y += 4) rect(g, 'rgba(255,255,255,0.5)', gx + 3, y, 59, 1);
+  const bx = pl.x + 96, by = GY - 6;          // the ball
+  rect(g, INK, bx - 5, by - 5, 11, 11); rect(g, '#ffffff', bx - 4, by - 4, 9, 9); rect(g, '#d9d9e6', bx + 1, by + 2, 4, 3);
+  rect(g, INK, bx - 1, by - 2, 3, 3); rect(g, INK, bx - 4, by + 1, 2, 2); rect(g, INK, bx + 3, by - 3, 2, 2);
+  sign(g, pl.x + 40, GY, gm ? gm.title : 'Word Cup', gm && gm.accent || '#d99a14');
 }
 
 /* ------------------------------------------------------------------ build: the far groves and the valley's strip */

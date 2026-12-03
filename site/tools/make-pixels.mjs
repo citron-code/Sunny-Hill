@@ -200,6 +200,60 @@ function logo() {
 }
 save('logo.svg', svg('logo', logo(), { ...FRUIT_PAL, n: '#1d2b53', m: '#2b3f78', z: '#ffffff' }));
 
+/* ------------------------------------------------------------ a locked game: two chains and a padlock */
+// px/chains.svg: two steel chains crossing in an X, 160 x 160 (the card draws it centred, whole-pixel scaled, and cuts what sticks out).
+// px/padlock.svg: a gold padlock, 22 x 28. Used by games whose "opens" moment has not come (games.js).
+const STEEL = { K: '#1d2b53', L: '#e4ecfa', M: '#9aaccc', D: '#5a6c96' };
+// A chain is a row of oval links turned along its direction (ux, uy): a ring seen from the front, then a link seen edge-on, and so on.
+function link(g, cx, cy, ux, uy, len, wid, hole) {
+  const vx = -uy, vy = ux;
+  for (let y = 0; y < g.length; y++) for (let x = 0; x < g[0].length; x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+    const u = (dx * ux + dy * uy) / len, v = (dx * vx + dy * vy) / wid, r = Math.hypot(u, v);
+    if (r > 1) continue;
+    if (hole && r < hole) continue;
+    const edge = r > 0.8 || (hole && r < hole + 0.2);
+    const light = -(dx + dy) / (len * 2);          // lit from the top left
+    g[y][x] = edge ? 'K' : light > 0.28 ? 'L' : light > -0.2 ? 'M' : 'D';
+  }
+}
+function chains() {
+  const N = 160, g = grid(N, N), P = 10, R = Math.SQRT1_2;
+  for (const [ux, uy, first] of [[R, R, 0], [R, -R, 1]]) {
+    const at = (t) => [N / 2 + t * P * ux, N / 2 + t * P * uy];
+    const from = -Math.ceil(N / P), to = Math.ceil(N / P);
+    for (let t = from; t <= to; t++) if ((t + first) % 2) { const [x, y] = at(t); link(g, x, y, ux, uy, 8.5, 2.6, 0); }          // (edge-on links first,
+    for (let t = from; t <= to; t++) if (!((t + first) % 2)) { const [x, y] = at(t); link(g, x, y, ux, uy, 8.5, 5.4, 0.5); }  // then the rings over their ends)
+  }
+  return g;
+}
+save('px/chains.svg', svg('chains', chains(), STEEL));
+
+function padlock() {
+  const W = 22, H = 28, g = grid(W, H);
+  const cx = 10.5;
+  // the shackle: a steel arch (outer radius 7.5, inner 4.5) with legs down into the body
+  for (let y = 0; y < 14; y++) for (let x = 0; x < W; x++) {
+    const d = Math.hypot(x - cx, y - 8);
+    const arch = y <= 8 ? d <= 7.6 && d >= 4.4 : (Math.abs(x - cx) <= 7.6 && Math.abs(x - cx) >= 4.4);
+    if (arch) g[y][x] = d > 6.6 && x < cx ? 'L' : d < 5.4 ? 'D' : 'M';
+  }
+  // the body: a gold block with rounded corners, light on its top-left, dark on its bottom-right
+  const top = 12, bot = H - 1;
+  for (let y = top; y <= bot; y++) for (let x = 0; x < W; x++) {
+    const cut = (y === top || y === bot) && (x < 2 || x > W - 3);
+    if (cut) continue;
+    g[y][x] = y === top + 1 || x === 1 ? 'Y' : y >= bot - 2 || x >= W - 3 ? 'o' : 'O';
+  }
+  // the keyhole: a round hole over a slot
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (Math.hypot(x - 2, y - 2) <= 2.3) g[17 + y][8 + x] = 'K';
+  for (let y = 21; y < 25; y++) for (let x = 9; x < 12; x++) g[y][x] = 'K';
+  // an outline all round
+  const out = outline(g);
+  return out;
+}
+save('px/padlock.svg', svg('padlock', padlock(), { ...STEEL, Y: '#ffe9a0', O: '#f0a81c', o: '#b3700e' }));
+
 /* ------------------------------------------------------------ icons, 12 x 12 */
 const ICONS = {
   play: ['............', '...##.......', '...###......', '...####.....', '...#####....', '...######...',

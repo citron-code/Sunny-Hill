@@ -11,7 +11,7 @@
    5 wrong: 15 minutes, 10 wrong: an hour, from 15 on: a day each (the teacher can unlock). */
 
 import { GAMES, gameById, ownsKey, summaryOf } from '../shared/games.js';
-import { canonUser } from '../shared/names.js';
+import { canonUser, boardName, surnameInitial } from '../shared/names.js';
 import { CONFIG } from '../shared/config.js';
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -28,7 +28,10 @@ const ROUTES = [
   ['POST', /^\/api\/save\/([a-z0-9-]+)$/, putSave],
   ['POST', /^\/api\/backup\/([a-z0-9-]+)$/, putBackup],
   ['POST', /^\/api\/move\/start$/, moveStart],
+  ['GET', /^\/api\/wordcup\/board$/, wcBoard],
+  ['POST', /^\/api\/wordcup\/board$/, wcSubmit],
   ['POST', /^\/api\/teacher\/login$/, tLogin],
+  ['GET', /^\/api\/teacher\/me$/, tMe],
   ['POST', /^\/api\/teacher\/logout$/, tLogout],
   ['GET', /^\/api\/teacher\/students$/, tList],
   ['POST', /^\/api\/teacher\/students$/, tCreate],
@@ -312,6 +315,48 @@ async function putBackup(req, env, m) {
   return json({ ok: true });
 }
 
+/* ------------------------------------------- Word Cup's class board (ready, not used by the game yet: README "Word Cup's class board")
+   One row per student (wordcup_board). Who and which class always come from the login, never from the request. The class is read from
+   students.cls at the moment of the question, so a class change by the teacher takes effect at once and no row can stay in an old class.
+   A child is shown by first name only (boardName: the username without its surname letter and number), plus that letter when two children
+   of the class share a first name. No real name, no username and no PIN leaves the server here. */
+
+const BOARD_MAX = 60;
+function cleanLook(l) {                      // only the five small fields the game draws a player from; anything else is dropped
+  l = l && typeof l === 'object' ? l : {};
+  const word = (v, d) => (/^[a-z]{1,12}$/.test(String(v)) ? String(v) : d), n = Number(l.number);
+  return { skin: word(l.skin, 'tan'), hair: word(l.hair, 'darkbrown'), style: word(l.style, 'short'), gender: l.gender === 'girl' ? 'girl' : 'boy', number: n >= 1 && n <= 99 ? Math.floor(n) : 10 };
+}
+
+// the other children of the caller's class, best score first: {cls, students: [{name, score, look}]}
+async function wcBoard(req, env) {
+  const st = await needStudent(req, env);
+  if (!st.cls) return json({ cls: '', students: [] });          // no class, no board (children with no class are not one big class)
+  const rows = (await env.DB.prepare(
+    'SELECT b.student_id, b.name, b.score, b.look, s.username FROM wordcup_board b JOIN students s ON s.id = b.student_id ' +
+    'WHERE s.cls = ? COLLATE NOCASE ORDER BY b.score DESC, b.updated_at ASC',
+  ).bind(st.cls).all()).results;
+  const twin = (r) => rows.filter((x) => x.name === r.name).length > 1;
+  const students = rows.filter((r) => r.student_id !== st.id).slice(0, BOARD_MAX).map((r) => {
+    let look;
+    try { look = cleanLook(JSON.parse(r.look)); } catch (e) { look = cleanLook(null); }
+    return { name: twin(r) ? r.name + ' ' + surnameInitial(r.username) : r.name, score: r.score, look };
+  });
+  return json({ cls: st.cls, students });
+}
+
+// {score, look}: the caller's word score (and the look of their player); written only when something changed
+async function wcSubmit(req, env) {
+  const st = await needStudent(req, env), b = await body(req), score = Math.floor(Number(b.score));
+  if (!Number.isFinite(score)) return json({ error: 'score' }, 400);
+  await env.DB.prepare(
+    'INSERT INTO wordcup_board (student_id, name, score, look, updated_at) VALUES (?, ?, ?, ?, ?) ' +
+    'ON CONFLICT (student_id) DO UPDATE SET name = excluded.name, score = excluded.score, look = excluded.look, updated_at = excluded.updated_at ' +
+    'WHERE wordcup_board.score <> excluded.score OR wordcup_board.look <> excluded.look OR wordcup_board.name <> excluded.name',
+  ).bind(st.id, boardName(st.username), Math.max(0, Math.min(1000000, score)), JSON.stringify(cleanLook(b.look)), Date.now()).run();
+  return json({ ok: true });
+}
+
 /* ------------------------------------------- old saves from the old address */
 
 async function moveStart(req, env) {
@@ -384,6 +429,12 @@ async function tLogin(req, env) {
   ]);
   const t = await newSession(env, 'teacher', 0, TEACHER_DAYS);
   return json({ ok: true }, 200, { 'Set-Cookie': setCookie(req, 'tid', t, TEACHER_DAYS * 86400, '/api/teacher') });
+}
+
+// is this browser logged in as the teacher? (a locked game opens early for it: games.js "opens", README "Locked games")
+async function tMe(req, env) {
+  await needTeacher(req, env);
+  return json({ ok: true });
 }
 
 async function tLogout(req, env) {
@@ -465,6 +516,8 @@ async function tDelete(req, env) {
     env.DB.prepare('DELETE FROM play_days WHERE student_id = ?').bind(id),
     env.DB.prepare('DELETE FROM codes WHERE student_id = ?').bind(id),
   ]);
+  // (apart from the batch, so that deleting a student still works before "yayinla.mjs --tablolar" has made this table)
+  try { await env.DB.prepare('DELETE FROM wordcup_board WHERE student_id = ?').bind(id).run(); } catch (e) { /* no table yet: nothing to delete */ }
   return json({ ok: true });
 }
 

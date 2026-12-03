@@ -6,10 +6,12 @@
       here become that copy;
    4. a child with no save anywhere is asked once whether they played before at the old address (tasi.html
       there brings that save over);
-   5. the game opens (its page has the bridge that sends its changes to the cloud). */
+   5. the game opens (its page has the bridge that sends its changes to the cloud).
+   Before all that, a game that has not opened yet (games.js: opens) shows its lock, unless the teacher (logged in at /ogretmen in this
+   browser) opens it early: this tab is then marked (S.early) and the game's own page lets it in. */
 import { gameById } from './games.js';
 import { CONFIG } from './config.js';
-import { $, registerSW } from './util.js';
+import { $, registerSW, lockDress, lockWords, reloadAtOpening } from './util.js';
 
 const S = window.OyunSitesi;
 const q = new URLSearchParams(location.search);
@@ -125,7 +127,7 @@ async function sync(u, mode) {
     S.setMeta(g, mm);
   }
   if (mode === 'move') return goMove();
-  if (!local && cloud.rev === 0 && mode !== 'new' && !(S.meta(g) || {}).asked) return askOld(u);
+  if (!local && cloud.rev === 0 && mode !== 'new' && !g.noOld && !(S.meta(g) || {}).asked) return askOld(u);
   play(u);
 }
 
@@ -136,6 +138,16 @@ async function main() {
   if (g.accent) document.querySelector('.launch').style.setProperty('--acc', g.accent);          // the game's window colour
   $('coverImg').src = g.cover;
   $('cover').classList.toggle('px', !!g.pixel);
+  const L = S.lockOf(g);
+  if (L.locked && !S.early.has(g)) {
+    if (await S.isTeacher()) S.early.set(g);
+    else {
+      const w = lockWords(L);
+      lockDress($('cover'), L);
+      reloadAtOpening(L);
+      return say(g.title + ' is not open yet. It opens on ' + w.head.charAt(6) + w.head.slice(7).toLowerCase() + ' ' + w.sub + '.', [{ t: 'Back to games', href: '/' }]);
+    }
+  }
   if (q.get('r') === '1' && Date.now() - Number(S.get('oyunSitesi.r.' + g.id) || 0) < 15000) {
     return say('This browser could not open the game (it may be a private tab, or saving is turned off). Try a normal tab.', [{ t: 'Back to games', href: '/' }]);
   }

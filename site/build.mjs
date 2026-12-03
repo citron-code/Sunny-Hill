@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, copyFileSync, e
 import { execFileSync } from 'node:child_process';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GAMES } from './shared/games.js';
+import { GAMES, WORD_CUP_LEAGUE } from './shared/games.js';
 import { CONFIG } from './shared/config.js';
 
 const SITE = dirname(fileURLToPath(import.meta.url));
@@ -38,6 +38,14 @@ const SOURCES = {
     expect: ["'pq.unit2.save'"],          // unit 3's key comes with season 2; every pq.* key syncs anyway
     files: { 'icon-180.png': join(SITE, 'public', 'img', 'pq-icon-180.png'), 'icon-192.png': join(SITE, 'public', 'img', 'pq-icon-192.png') },
   },
+  // Word Cup: the file is a copy of Word Cup's own dist/wordcup.html (made there with "node tools/build.mjs"), kept in this repo in games/
+  // so that the site builds from this checkout alone, like for the other games. Copied from Word Cup commit 8a675ac.
+  // It is one self-contained file (no music files, no other requests). To update: copy the new file over games/word-cup.html.
+  'word-cup': {
+    get: () => readFileSync(join(SITE, 'games', 'word-cup.html'), 'utf8'),
+    expect: ["'wordcup.career'", "'wordcup.qstats'", "'wordcup.settings'", "'wordcup.mute'", ...Object.keys(WORD_CUP_LEAGUE).map((id) => '"id":"' + id + '"')],          // (and every team that summary() knows)
+    files: {},
+  },
 };
 
 function inject(html, id) {
@@ -62,7 +70,7 @@ const games = readFileSync(join(SITE, 'shared', 'games.js'), 'utf8').replace(/^e
 writeFileSync(join(DIST, 'js', 'oyun-sitesi.js'),
   '/* Built by build.mjs from shared/games.js and src/oyun-sitesi.js: change those, not this. */\n' +
   '(function () {\n' + games + '\nvar S = window.OyunSitesi = window.OyunSitesi || {};\n' +
-  'S.GAMES = GAMES; S.gameById = gameById; S.ownsKey = ownsKey; S.summaryOf = summaryOf;\n})();\n' +
+  'S.GAMES = GAMES; S.gameById = gameById; S.ownsKey = ownsKey; S.summaryOf = summaryOf; S.lockOf = lockOf;\n})();\n' +
   readFileSync(join(SITE, 'src', 'oyun-sitesi.js'), 'utf8'));
 
 // Sunny Hill's picture from the repo (the site's own icons are in public/img, drawn by tools/make-icons.mjs)

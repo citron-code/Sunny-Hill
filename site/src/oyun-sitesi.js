@@ -63,6 +63,19 @@
     },
   };
 
+  /* Locked games (games.js: opens). Until its moment a game is locked for the children: games.js's lockOf says so by the date alone.
+     The teacher opens it early: S.isTeacher() asks the server whether this browser is logged in at /ogretmen (the teacher cookie).
+     oyna.html then marks this tab (sessionStorage, so it ends with the tab) and the game's own page lets that tab in. */
+  S.early = {
+    set: function (g) { try { sessionStorage.setItem('oyunSitesi.acik.' + g.id, '1'); } catch (e) { /* none */ } },
+    has: function (g) { try { return sessionStorage.getItem('oyunSitesi.acik.' + g.id) === '1'; } catch (e) { return false; } },
+  };
+  S.locked = function (g) { return !!(S.lockOf && S.lockOf(g).locked && !S.early.has(g)); };
+  S.isTeacher = function () {
+    if (!S.teacherAsked) S.teacherAsked = S.api('teacher/me').then(function (r) { return r.ok; });
+    return S.teacherAsked;
+  };
+
   /* ---------------------------------------------------------------- api */
   S.api = function (path, body, opt) {
     var init = { method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: {} };
@@ -115,6 +128,11 @@
   if (gameId && S.gameById) bridge(S.gameById(gameId));
 
   function bridge(g) {
+    if (g && S.locked(g)) {          // still locked: not even the game's first script runs; /oyna shows the lock (or lets the teacher in)
+      try { window.stop(); } catch (e) { /* old browser */ }
+      location.replace('/oyna?oyun=' + encodeURIComponent(g.id));
+      return;
+    }
     if (!g || !LS || !P) return;
     var user = S.launch.get(g), m0 = S.meta(g);
     if (!user || !m0 || m0.user !== user) {

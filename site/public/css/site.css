@@ -283,6 +283,25 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .gsel .body p { margin: 0; color: var(--ink2); }
 .gsel .body .btn { margin-top: auto; }
 
+/* A game that has not opened yet: its picture dimmed, two chains crossing it, a padlock, and when it opens (util.js lockDress).
+   The art is whole-pixel scaled (--px per art pixel) and cut by the screen's frame. */
+.locked img { filter: grayscale(.7) brightness(.55); animation: none !important; transform: scale(1.1) !important; }
+.locked .pips { display: none; }
+.locked .chains, .locked .padlock { position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none; image-rendering: pixelated; background-repeat: no-repeat; background-size: 100% 100%; }
+.locked .chains { width: calc(var(--px) * 160); height: calc(var(--px) * 160); margin: calc(var(--px) * -80) 0 0 calc(var(--px) * -80); background-image: url(/img/px/chains.svg); }
+.locked .padlock { z-index: 4; width: calc(var(--px) * 22); height: calc(var(--px) * 28); margin: calc(var(--px) * -17) 0 0 calc(var(--px) * -11); background-image: url(/img/px/padlock.svg);
+  filter: drop-shadow(0 calc(var(--px) * 2) 0 rgba(14, 24, 56, .55)); animation: lockSwing 2.4s steps(1, end) infinite; }
+@keyframes lockSwing { 50% { transform: translateY(calc(var(--px) * -1)); } }
+.locked .when { position: absolute; z-index: 5; left: 50%; bottom: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 10px 14px 11px; transform: translateX(-50%);
+  background: var(--citron); color: var(--ink) !important; white-space: nowrap; box-shadow: var(--ol); }
+.locked .when b { font: 400 16px/1 "Press Start 2P", var(--font); letter-spacing: 1px; }
+.locked .when small { font-size: var(--fs-s); font-weight: 600; }
+.gsel.locked-card::before { display: none; }
+.gsel.locked-card:hover, .gsel.locked-card:focus-within { transform: none; }
+.tile.locked-tile .gwin-head .thumb { filter: grayscale(.7) brightness(.6); }
+.tile.locked-tile .cover { margin: 16px 20px 0; box-shadow: var(--ol); }
+.tile.locked-tile:hover { transform: none; }
+
 /* How to play: a strip of the game's own ground (hero.js startStrip), a signpost under each step's window */
 .level { position: relative; margin: var(--px); overflow: hidden; color: var(--ink); box-shadow: var(--ol), var(--lift);
   background: linear-gradient(#58a2f4 0 26%, #7abaf7 26% 50%, #a2d0f8 50% 74%, #cde5f5 74%); }

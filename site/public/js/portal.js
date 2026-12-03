@@ -2,13 +2,17 @@
 // and after logging in the child's own page with the games.
 import { GAMES } from './games.js';
 import { canonUser } from './names.js';
-import { $, ago, registerSW } from './util.js';
+import { $, ago, registerSW, lockDress, reloadAtOpening } from './util.js';
 import { greet } from './batu.js';
 import { startWorld, startStrip } from './hero.js';
 import { blip, back, buzz, jingle, start as startSound, fanfare, confetti, wipe, soundOn, setSound } from './sfx.js';
 import { showGuide, canInstall, installNow, onInstallable } from './guide.js';
 
 const S = window.OyunSitesi;
+// a game that has not opened yet (games.js: opens) is chained on this page; the teacher, logged in at /ogretmen in this browser, sees it open
+let earlyTeacher = false;
+const teacherReady = GAMES.some((g) => S.lockOf(g).locked) ? S.isTeacher().then((v) => { earlyTeacher = v; }) : Promise.resolve();
+const lockedNow = (g) => S.lockOf(g).locked && !earlyTeacher;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 $('old').hidden = true;
 registerSW();
@@ -68,10 +72,22 @@ for (const g of GAMES) {
     scr.insertBefore(im, pips);
     pips.appendChild(document.createElement('i'));
   });
-  c.querySelector('.btn').setAttribute('aria-label', 'Log in to play ' + g.title);
-  c.querySelector('.btn').addEventListener('click', toLogin);
+  const L = S.lockOf(g);
+  if (L.locked) {          // chains and a padlock over its picture; the button cannot be pressed
+    c.classList.add('locked-card');
+    lockDress(scr, L);
+    reloadAtOpening(L);
+    const b = c.querySelector('.btn');
+    b.disabled = true; b.className = 'btn';
+    b.innerHTML = '<i class="pi pi-lock"></i>';
+    b.append('Opens ' + L.weekday.charAt(0) + L.weekday.slice(1).toLowerCase());
+    b.setAttribute('aria-label', g.title + ' is locked. ' + 'It opens on ' + L.weekday.charAt(0) + L.weekday.slice(1).toLowerCase() + '.');
+  } else {
+    c.querySelector('.btn').setAttribute('aria-label', 'Log in to play ' + g.title);
+    c.querySelector('.btn').addEventListener('click', toLogin);
+  }
   $('gameCards').appendChild(c);
-  preview(scr);
+  if (!L.locked) preview(scr);
 }
 function preview(scr) {          // only while the screen can be seen; one still picture when motion is turned off
   const shots = [...scr.querySelectorAll('img')], pips = [...scr.querySelectorAll('.pips i')];
@@ -167,6 +183,7 @@ async function doLogin(user, p) {
     jingle();
     if (next && next.startsWith('/') && !next.startsWith('//')) { location.replace(next); return; }
     const me = await S.api('me');
+    await teacherReady;
     wipe(() => showGames(me.ok ? me.data : { user: u, games: {} }));
     return;
   }
@@ -205,7 +222,9 @@ const playUrl = (g) => '/oyna?oyun=' + encodeURIComponent(g.id);
 function progress(g, summary) {
   const s = summary || '', lv = /Level (\d+)/.exec(s), z = /Zone (\d+)(?:\/(\d+))?/.exec(s), se = /Season (\d+)/.exec(s), st = /(\d+) stars?/.exec(s);
   const p = { stars: st ? +st[1] : 0, season: se ? +se[1] : 0, n: 0, v: 0, label: '' };
-  if (lv && g.levels) Object.assign(p, { n: g.levels, v: Math.min(+lv[1], g.levels), label: 'Level ' + lv[1] + ' of ' + g.levels });
+  const lg = g.stages && /^(w+) League/.exec(s), at = lg ? g.stages.findIndex((x) => x.toLowerCase() === lg[1].toLowerCase()) : -1;
+  if (at >= 0) Object.assign(p, { n: g.stages.length, v: at + 1, label: g.stages[at] + ' League · ' + (at + 1) + ' of ' + g.stages.length + (se ? ' · Season ' + se[1] : '') });          // (a game with leagues: Word Cup)
+  else if (lv && g.levels) Object.assign(p, { n: g.levels, v: Math.min(+lv[1], g.levels), label: 'Level ' + lv[1] + ' of ' + g.levels });
   else if (z && z[2]) Object.assign(p, { n: +z[2], v: +z[1], label: 'Season ' + (p.season || 1) + ' · Zone ' + z[1] + ' of ' + z[2] });
   else if (se) p.label = 'Season ' + se[1] + (z ? ' · Zone ' + z[1] : '');
   return p;
@@ -241,7 +260,7 @@ function showGames(d, offline) {
   const list = GAMES.map((g, i) => {
     const p = progress(g, (games[g.id] || {}).summary);
     stars += p.stars;
-    $('grid').appendChild(tile(g, games[g.id], last === g, i + 1, p));
+    $('grid').appendChild(lockedNow(g) ? lockedTile(g, i + 1) : tile(g, games[g.id], last === g, i + 1, p));
     return { g, p };
   });
   // the numbers: days in a row, and all the stars
@@ -268,7 +287,8 @@ function news(user, list, stars) {
   const up = list.find(({ g, p }) => before.at[g.id] >= 1 && rank(p) > before.at[g.id]);
   if (!up) return null;
   const { g, p } = up, win = $('grid').querySelector('[data-oyun="' + g.id + '"]');
-  const what = g.levels ? 'Level ' + p.v : Math.floor(before.at[g.id] / 100) < p.season ? 'Season ' + p.season : 'Zone ' + p.v;
+  const leagueUp = g.stages && p.v > before.at[g.id] % 100;          // (a new league is the news; a new season in the same league is a season)
+  const what = leagueUp ? g.stages[p.v - 1] + ' League' : g.stages ? 'Season ' + p.season : g.levels ? 'Level ' + p.v : Math.floor(before.at[g.id] / 100) < p.season ? 'Season ' + p.season : 'Zone ' + p.v;
   const head = win.querySelector('.gwin-head');
   const old = head.querySelector('.ribbon');
   if (old) old.remove();
@@ -292,6 +312,27 @@ function countUp(from, to) {
   }, 700);
 }
 
+// a game that has not opened yet, on the child's page: its head, its picture chained, when it opens; no button to press
+function lockedTile(g, n) {
+  const L = S.lockOf(g), a = document.createElement('article');
+  a.className = 'tile gwin locked-tile';
+  a.dataset.oyun = g.id;
+  a.style.setProperty('--i', n - 1);
+  if (g.accent) a.style.setProperty('--acc', g.accent);
+  a.innerHTML = `<div class="gwin-head"><img class="thumb" alt=""><div><span class="slotno">File ${n}</span><h3></h3></div></div>
+    <div class="cover"><img alt=""></div>
+    <div class="body"><p class="tag"></p></div>
+    <div class="act"><button class="btn" type="button" disabled><i class="pi pi-lock"></i></button></div>`;
+  a.querySelector('.thumb').src = g.cover;
+  a.querySelector('.cover img').src = g.cover;
+  a.querySelector('h3').textContent = g.title;
+  a.querySelector('.tag').textContent = g.tagline;
+  lockDress(a.querySelector('.cover'), L);
+  reloadAtOpening(L);
+  a.querySelector('.btn').append('Opens ' + L.weekday.charAt(0) + L.weekday.slice(1).toLowerCase());
+  return a;
+}
+
 function tile(g, info, isLast, n, p) {          // a game's window, like the login window: its head, its progress, its button
   const a = document.createElement('article');
   const started = !!(info && (info.summary || info.played_at));
@@ -301,7 +342,7 @@ function tile(g, info, isLast, n, p) {          // a game's window, like the log
   if (g.accent) a.style.setProperty('--acc', g.accent);
   a.innerHTML = `<div class="gwin-head"><img class="thumb" alt=""><div><span class="slotno">File ${n}</span><h3></h3></div>${isLast ? '<span class="ribbon">Last played</span>' : ''}</div>
     <div class="body"><p class="tag"></p><div class="meter"></div><p class="plabel"></p></div>
-    <div class="act"><a class="btn go"><i class="pi pi-play"></i>${started ? 'Continue' : 'Play'}</a><button class="linkbtn" type="button">Get my old save</button></div>`;
+    <div class="act"><a class="btn go"><i class="pi pi-play"></i>${started ? 'Continue' : 'Play'}</a>${g.noOld ? '' : '<button class="linkbtn" type="button">Get my old save</button>'}</div>`;
   a.querySelector('img').src = g.cover;
   a.querySelector('h3').textContent = g.title;
   a.querySelector('.tag').textContent = g.tagline;
@@ -315,6 +356,12 @@ function tile(g, info, isLast, n, p) {          // a game's window, like the log
     s.textContent = [info.summary, ago(info.played_at, 'en')].filter(Boolean).join(' · ');
     a.querySelector('.body').appendChild(s);
   }
+  if (S.lockOf(g).locked) {          // (only the teacher gets here: the children's tile is lockedTile)
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = 'Locked for the children until ' + S.lockOf(g).weekday.charAt(0) + S.lockOf(g).weekday.slice(1).toLowerCase() + '. It is open for you because you are logged in as the teacher.';
+    a.querySelector('.body').appendChild(note);
+  }
   if (g.needs3d && !has3d) {
     const note = document.createElement('p');
     note.className = 'note';
@@ -322,7 +369,8 @@ function tile(g, info, isLast, n, p) {          // a game's window, like the log
     a.querySelector('.body').appendChild(note);
   }
   a.querySelector('.btn').href = playUrl(g);
-  a.querySelector('.linkbtn').addEventListener('click', () => { location.href = playUrl(g) + '&tasi=1'; });
+  const old = a.querySelector('.linkbtn');
+  if (old) old.addEventListener('click', () => { location.href = playUrl(g) + '&tasi=1'; });
   return a;
 }
 
@@ -382,6 +430,7 @@ async function start() {
     }
   }
   const r = await S.api('me');
+  await teacherReady;
   if (r.ok) return showGames(r.data);
   const last = S.get('oyunSitesi.kullanici');
   if (r.status === 0 && last) return showGames({ user: { username: last, cls: S.get('oyunSitesi.sinif') || '' }, games: {} }, true);

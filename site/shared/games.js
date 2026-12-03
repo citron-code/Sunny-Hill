@@ -55,11 +55,57 @@ export const GAMES = [
       return 'Season ' + (s2 ? 2 : 1) + (typeof s.zone === 'number' ? ' · Zone ' + (s.zone + 1) + of : '') + ' · ' + stars(s.stars);
     },
   },
+  {
+    id: 'word-cup',
+    title: 'Word Cup',
+    tagline: 'Score goals, learn words!',
+    about: 'Start in a village team and play your way up to the Gold League: answer word questions, score goals and win cups.',
+    tags: ['Football career', 'Cambridge Primary Path'],
+    cover: '/img/word-cup.png',
+    shots: ['/img/word-cup.png'],
+    accent: '#d99a14',            // gold (the game's own colours are gold and night blue)
+    keys: ['wordcup.career', 'wordcup.qstats', 'wordcup.settings', 'wordcup.mute'],
+    main: ['wordcup.career'],     // "New career" removes it: the cloud keeps a backup first
+    noOld: true,                  // new on this site: it never lived at the old address, so no "old save" question
+    // Locked until this moment (Turkey's time). Until then the front page and the child's page show a chained card, /oyna and the
+    // game's own page show the lock, and nothing opens by itself on Friday: after the moment the lock is simply gone. A client-side
+    // date check (lockOf below): good enough for children, and the teacher opens it early (see site/README.md, "Locked games").
+    opens: '2026-12-04T12:00:00+03:00',          // Friday noon, Turkey's time (the owner's choice, 2026-12-02)
+    // The game has five leagues (its teams.json: 1 = Gold ... 5 = Village). stages = their names, lowest first: the child's page draws one
+    // meter step per league. A new league or season in the game: raise stages / update league below, then publish the site (see README).
+    stages: ['Village', 'Town', 'City', 'Silver', 'Gold'],
+    levels: 5,
+    summary(get) {                // e.g. "Gold League · Season 3 · Score 840" (the career's seasons = seasons finished, so this one is +1)
+      const c = parse(get('wordcup.career'));
+      if (!c || typeof c.team !== 'string') return '';
+      const lg = WORD_CUP_LEAGUE[c.team] || 5;          // (an unknown team: the lowest league)
+      return this.stages[5 - lg] + ' League · Season ' + ((c.seasons | 0) + 1) + ' · Score ' + (c.score | 0);
+    },
+  },
 ];
+
+// team id -> league (1 = Gold ... 5 = Village), copied from Word Cup's data/teams.json: the save keeps only the team. build.mjs checks every id is in the game.
+export const WORD_CUP_LEAGUE = {
+  lions: 1, eagles: 1, canaries: 1, storm: 1, croc: 1,
+  shark: 2, wolf: 2, owl: 2, rhino: 2, fox: 2,
+  penguin: 3, hedgehog: 3, bee: 3, ladybug: 3, bear: 3,
+  sunny: 4, bluebird: 4, rocket: 4, cloud: 4, orange: 4,
+  muddy: 5, village: 5, banana: 5, frog: 5, turtle: 5,
+};
 
 export function gameById(id) {
   for (const g of GAMES) if (g.id === id) return g;
   return null;
+}
+
+/* Is a game still locked? { locked: false } or { locked: true, opens: ms, days: calendar days left in Turkey, weekday: 'FRIDAY' }.
+   now is a parameter so that Friday can be tested; callers pass nothing. UTC+3 all year, so no local-time maths. */
+export function lockOf(g, now) {
+  const t = g && g.opens ? Date.parse(g.opens) : 0;
+  if (now == null) now = Date.now();
+  if (!t || now >= t) return { locked: false };
+  const H3 = 3 * 3600000, day = (x) => Math.floor((x + H3) / 86400000);
+  return { locked: true, opens: t, at: new Date(t + H3).toISOString().slice(11, 16), days: day(t) - day(now), weekday: ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(t + H3).getUTCDay()] };
 }
 
 export function ownsKey(g, k) {
