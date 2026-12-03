@@ -39,7 +39,7 @@ const SOURCES = {
     files: { 'icon-180.png': join(SITE, 'public', 'img', 'pq-icon-180.png'), 'icon-192.png': join(SITE, 'public', 'img', 'pq-icon-192.png') },
   },
   // Word Cup: the file is a copy of Word Cup's own dist/wordcup.html (made there with "node tools/build.mjs"), kept in this repo in games/
-  // so that the site builds from this checkout alone, like for the other games. Copied from Word Cup commit 8a675ac.
+  // so that the site builds from this checkout alone, like for the other games. Built 2026-12-03 from Word Cup 815c8c3 plus its uncommitted 422-question pack.
   // It is one self-contained file (no music files, no other requests). To update: copy the new file over games/word-cup.html.
   'word-cup': {
     get: () => readFileSync(join(SITE, 'games', 'word-cup.html'), 'utf8'),
