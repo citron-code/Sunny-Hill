@@ -297,33 +297,17 @@ Savaşın cümleleri de kullanılır; hepsiyle birlikte 219 cümle var ve sorula
 yalnızca bir seçenek uyar; aile sorularında bunu he / she / they belirler. Kayıt `state.isle.pr = { rounds, right, wrong, best }`, oyuncu kimliği `state.pid`, panodaki ad
 `state.bname`, sınıf `state.cls`.
 
-#### Online skor tablosu (Google E-Tablo, bir kez kurulur)
+#### Online skor tablosu (Citrobit)
 
-`BOARD_URL` boşken tablo yalnızca o cihazdakileri gösterir (aynı tablet ya da bilgisayarda oynayan çocuklar). Bütün
-sınıfın tek tabloda görünmesi için:
+Çevrim içi pano ve okulun öğrenci listesi yalnızca oyun sitesinde (Citrobit), çocuğun girişiyle açılır. Oyun bir şey
+göndermez: site panoyu çocukların bulut kayıtlarından okur (`site/server/api.js`, `shBoard`). Ad ve şube hesaptan gelir
+(oyunda yazılan ad, yalnızca çocuğun kendi adıysa kullanılır); isim ve şube ekranı sitede açılmaz. Öğretmen okul
+listesini ve This & That ortalamalarını `/ogretmen` sayfasındaki "Okul listesi" sekmesinde görür. Sitenin dışında
+(github.io, dosya olarak açınca) pano yalnızca o cihazdakileri gösterir.
 
-1. Google Drive'da yeni bir **Google E-Tablo** açın (adı örneğin "Sunny Hill Pano").
-2. **Uzantılar → Apps Script**'e girin. Açılan dosyadaki her şeyi silip `tools/scoreboard-apps-script.gs` dosyasının
-   içeriğini yapıştırın ve kaydedin.
-3. **Dağıt → Yeni dağıtım → Tür: Web uygulaması** seçin. "Şu kullanıcı olarak yürüt": **Ben**, "Erişimi olan":
-   **Herkes**. **Dağıt**'a basın, Google'ın istediği izinleri verin.
-4. Çıkan **Web uygulaması URL'sini** (`https://script.google.com/macros/s/.../exec`) kopyalayıp bana verin; oyundaki
-   `BOARD_URL`'ye yazılır.
-
-**Kuruldu (16.10.2026):** `BOARD_URL` öğretmenin E-Tablosuna bağlı. Betik sonradan "herkesi tek istekte" verecek şekilde
-güncellendi (`all: true`); E-Tablo'daki eski betik çalışmaya devam eder ama pano dört şubeyi ayrı ayrı ister ve yavaşlar.
-**Betiği güncellemek:** Uzantılar → Apps Script, kodu `tools/scoreboard-apps-script.gs`'nin yeni hâliyle değiştirip kaydedin;
-Dağıt → Dağıtımları yönet → kalem → Sürüm: **Yeni sürüm** → Dağıt (adres aynı kalır). Otomatik testler gerçek tabloya yazmaz
-(`ScoreBoard.url = ''`; ayrıca test tarayıcısında `window.SH_TEST` varken oyun hiçbir şey göndermez).
-
-**Okulun öğrenci listesi de aynı tabloyu kullanır** (23.10.2026; betikte değişiklik gerekmez): okul adasındaki quizi
-geçen çocuğun satırında "look" sütununa `"school":1` eklenir. This & That Corner'da kaç oyun oynadığı da aynı sütunda `"ttp"` olarak durur (puan gönderilmez). Papağan Kral'ın panosu yalnızca turu olan satırları,
-okulun listesi yalnızca `school` olanları gösterir. Papağan'la hiç oynamamış ama quizi geçmiş bir çocuk 0 turla bir
-satır olarak eklenir. E-Tablo'da bu işareti silmek o çocuğu okul listesinden çıkarır.
-
-Tablo E-Tablo'nun "Board" sayfasında birikir: her çocuk bir satır (kimlik, ilk ad, sınıf, avatar bilgisi, tur, doğru,
-yanlış, tarih). İstenmeyen bir satırı oradan silebilirsiniz. Tam ad, fotoğraf ya da e-posta gönderilmez. Skorlar
-tarayıcıdan gönderildiği için meraklı biri sahte bir sayı gönderebilir; sınıf içi kullanım için bu sorun değildir.
+Eski Google E-Tablo panosu (16.10.2026'da kuruldu) artık kullanılmıyor. Betiği `tools/scoreboard-apps-script.gs`
+dosyasında duruyor; web uygulamasını Google'da kapatmak için: E-Tablo → Uzantılar → Apps Script → Dağıt → Dağıtımları
+yönet → Arşivle. E-Tablo'daki eski satırlar silinmez.
 
 ## 6. bölüm: Okul adası (1. kısım: kapı ve bahçe)
 

@@ -99,3 +99,6 @@ tr.bk td { background: #fffaf0; }
   .kcard { height: 64mm; min-height: 0; }
   .kh { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* the school list's numbers are marks: in Pixelify Sans a 5 looks like an S */
+#school .num { font: 400 12px/1 "Press Start 2P", var(--font); }

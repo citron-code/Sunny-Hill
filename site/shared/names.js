@@ -31,6 +31,19 @@ export function boardName(username) {
   const s = stem(username).slice(0, 12);
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+// "2-A" -> "A": the section Sunny Hill's boards use (A to D); '' for any other class
+export function sectionOf(cls) {
+  return (String(cls || '').toLocaleUpperCase('tr-TR').match(/(?:^|[^A-ZÇĞİÖŞÜ])([ABCD])(?![A-ZÇĞİÖŞÜ])/) || [])[1] || '';
+}
+
+// The name a child is shown by on Sunny Hill's boards: the one typed in the game when it is their own first name
+// (so "Çağla" keeps its letters), else the account's. A child cannot show anyone another or a rude name.
+export function shownName(typed, username) {
+  const first = boardName(username);
+  const t = String(typed || '').replace(/[^\p{L} .'-]/gu, '').trim().split(/\s+/)[0].slice(0, 12);
+  return t && canonUser(t) === canonUser(first) ? t : first;
+}
+
 // the surname's letter ("caglas" -> "S."), to tell two children of one class with the same first name apart
 export function surnameInitial(username) {
   const u = String(username || '').replace(/\d+$/, '');

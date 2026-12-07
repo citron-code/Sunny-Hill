@@ -47,6 +47,10 @@ It is a date check on the child's own device (`lockOf` in `games.js`, `Date.now(
 
 A game that is new on the site (`noOld: true` in `games.js`) never asks about an "old save" and has no "Get my old save" button.
 
+## Sunny Hill's boards (the Parrot King's board and the school's student list)
+
+`GET /api/board/sunny-hill` (a child's login) answers everyone but the caller, read out of the cloud saves with SQLite's JSON functions: no table of its own and nothing sent by the game. The game finds the site through `OyunSitesi.board` (`src/oyun-sitesi.js`); outside the site it shows only the device's own list. The class's section (A to D) comes from `students.cls` (`sectionOf`), the name from the account (`shownName`). `GET /api/teacher/school` gives the teacher's "Okul listesi" tab, with the This & That answers the children never get. A new field on a board: add it in `sunnyRows` and say it in `gizlilik.html`.
+
 ## Word Cup's class board (wired 2026-12-07)
 
 The game uses the table through the site's bridge (`js/career/board.js` in the Word Cup folder: on a game page with a logged-in child it asks `GET /api/wordcup/board` and sends `POST /api/wordcup/board`). `score` is now the child's MATCH points, a win 3 and a draw 1 (not the word score): it is sent when it changes, and once when the child opens the career home. Anywhere else (a preview page) the game shows a made-up demo class marked DEMO CLASS. `gizlilik.html` says what classmates see.

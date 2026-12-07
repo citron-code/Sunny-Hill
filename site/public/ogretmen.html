@@ -41,6 +41,7 @@
   </div>
   <nav class="tabs noprint" id="tabs">
     <button type="button" data-tab="list" class="on">Öğrenciler</button>
+    <button type="button" data-tab="school">Okul listesi</button>
     <button type="button" data-tab="add">Hesap aç</button>
     <button type="button" data-tab="cards">Kartlar <span id="cardCount"></span></button>
     <button type="button" data-tab="names">Adlar</button>
@@ -53,6 +54,12 @@
         <input id="search" placeholder="Ara: ad ya da kullanıcı adı" autocomplete="off"></span>
     </div>
     <div id="list"></div>
+  </div>
+
+  <div class="tab panel" id="tab-school" hidden>
+    <h2>Sunny Hill okul listesi</h2>
+    <p class="muted">Okul sınavını geçen öğrenciler ve This &amp; That köşesinde oynadıkları oyunlar. Ortalama, doğru cevapların yüzdesidir; bunu yalnızca siz görürsünüz.</p>
+    <div id="school"></div>
   </div>
 
   <div class="tab panel" id="tab-add" hidden>

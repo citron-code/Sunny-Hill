@@ -59,7 +59,26 @@ async function load() {
 /* ------------------------------------------------------------------- tabs */
 function tab(name) {
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === name);
-  for (const t of ['list', 'add', 'cards', 'names']) $('tab-' + t).hidden = t !== name;
+  for (const t of ['list', 'school', 'add', 'cards', 'names']) $('tab-' + t).hidden = t !== name;
+  if (name === 'school') showSchool();
+}
+
+/* ---------------------------------------------------- Sunny Hill's school list */
+async function showSchool() {
+  const r = await api('school');
+  if (r.status === 401) return showLogin();
+  if (!r.ok) { $('school').innerHTML = '<p class="empty">Liste alınamadı. Yeniden deneyin.</p>'; return; }
+  const L = r.data.students, N = names();
+  if (!L.length) { $('school').innerHTML = '<p class="empty">Henüz okul sınavını geçen yok.</p>'; return; }
+  const pct = (right, asked) => (asked ? Math.round((right / asked) * 100) + '%' : '—');
+  const sum = (rows, k) => rows.reduce((t, x) => t + x[k], 0);
+  $('school').innerHTML = [...new Set(L.map((s) => s.cls))].sort((a, b) => a.localeCompare(b, 'tr')).map((c) => {
+    const rows = L.filter((s) => s.cls === c).sort((a, b) => b.plays - a.plays || a.username.localeCompare(b.username, 'tr'));
+    return `<h3>${esc(c || '(sınıfsız)')} · ${rows.length} öğrenci · sınıf ortalaması <span class="num">${pct(sum(rows, 'right'), sum(rows, 'asked'))}</span></h3>
+      <div class="tablewrap"><table class="list"><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>This &amp; That oyunu</th><th>Ortalama</th></tr></thead>
+      <tbody>${rows.map((s) => `<tr><td>${N[s.username] ? esc(N[s.username]) : '<span class="none">—</span>'}</td><td class="u">${esc(s.username)}</td>
+        <td><span class="num">${s.plays}</span></td><td><span class="num">${pct(s.right, s.asked)}</span></td></tr>`).join('')}</tbody></table></div>`;
+  }).join('');
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) tab(b.dataset.tab); });
 

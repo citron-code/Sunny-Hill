@@ -65,12 +65,13 @@ mkdirSync(join(DIST, 'js'), { recursive: true });
 // the pages' modules
 for (const f of ['games.js', 'config.js', 'names.js']) copyFileSync(join(SITE, 'shared', f), join(DIST, 'js', f));
 
-// the plain script for the pages and the games: the game list, then src/oyun-sitesi.js
-const games = readFileSync(join(SITE, 'shared', 'games.js'), 'utf8').replace(/^export /gm, '');
+// the plain script for the pages and the games: the game list and the name rules, then src/oyun-sitesi.js
+const plain = (f) => readFileSync(join(SITE, 'shared', f), 'utf8').replace(/^export /gm, '');
 writeFileSync(join(DIST, 'js', 'oyun-sitesi.js'),
-  '/* Built by build.mjs from shared/games.js and src/oyun-sitesi.js: change those, not this. */\n' +
-  '(function () {\n' + games + '\nvar S = window.OyunSitesi = window.OyunSitesi || {};\n' +
-  'S.GAMES = GAMES; S.gameById = gameById; S.ownsKey = ownsKey; S.summaryOf = summaryOf; S.lockOf = lockOf;\n})();\n' +
+  '/* Built by build.mjs from shared/games.js, shared/names.js and src/oyun-sitesi.js: change those, not this. */\n' +
+  '(function () {\n' + plain('games.js') + '\n' + plain('names.js') + '\nvar S = window.OyunSitesi = window.OyunSitesi || {};\n' +
+  'S.GAMES = GAMES; S.gameById = gameById; S.ownsKey = ownsKey; S.summaryOf = summaryOf; S.lockOf = lockOf;\n' +
+  'S.sectionOf = sectionOf; S.shownName = shownName;\n})();\n' +
   readFileSync(join(SITE, 'src', 'oyun-sitesi.js'), 'utf8'));
 
 // Sunny Hill's picture from the repo (the site's own icons are in public/img, drawn by tools/make-icons.mjs)
