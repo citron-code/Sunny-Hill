@@ -13,13 +13,25 @@
 </head>
 <body>
 <!-- The games' old address (citron-code.github.io) keeps their old saves in this browser. The new site
-     (site/ in this repo) sends a child here with a one-time code; this page reads that game's save here
-     and hands it to the site, then goes back. It only talks to the site's own addresses (site/shared/config.js). -->
+     (Citrobit, in its own repository) sends a child here with a one-time code; this page reads that game's save here
+     and hands it to the site, then goes back. It only talks to the site's own addresses, listed below.
+     The block below is a copy of Citrobit's shared/config.js and shared/games.js: change both together (its tests compare them). -->
 <div class="c"><p id="m">Looking for your old save…</p></div>
 <script nomodule>document.getElementById('m').textContent = 'This browser is too old. Please update it.';</script>
+<script type="application/json" id="ayar">
+{
+  "siteOrigins": ["https://oyun.citrobit.workers.dev"],
+  "testSite": "http://localhost:8787",
+  "games": {
+    "sunny-hill": { "keys": ["sunnyHill.save.v1", "sunnyHill.save.v1.album"] },
+    "pocket-quest": { "prefix": "pq." }
+  }
+}
+</script>
 <script type="module">
-import { CONFIG } from './site/shared/config.js';
-import { gameById, ownsKey } from './site/shared/games.js';
+const CONFIG = JSON.parse(document.getElementById('ayar').textContent);
+const gameById = (id) => (Object.prototype.hasOwnProperty.call(CONFIG.games, id) ? Object.assign({ id }, CONFIG.games[id]) : null);
+const ownsKey = (g, k) => (g.keys ? g.keys.includes(k) : k.startsWith(g.prefix));
 
 const m = document.getElementById('m');
 const p = new URLSearchParams(location.hash.slice(1));

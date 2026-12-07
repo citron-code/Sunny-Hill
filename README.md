@@ -300,7 +300,7 @@ yalnızca bir seçenek uyar; aile sorularında bunu he / she / they belirler. Ka
 #### Online skor tablosu (Citrobit)
 
 Çevrim içi pano ve okulun öğrenci listesi yalnızca oyun sitesinde (Citrobit), çocuğun girişiyle açılır. Oyun bir şey
-göndermez: site panoyu çocukların bulut kayıtlarından okur (`site/server/api.js`, `shBoard`). Ad ve şube hesaptan gelir
+göndermez: site panoyu çocukların bulut kayıtlarından okur (Citrobit deposu, `site/server/api.js`, `shBoard`). Ad ve şube hesaptan gelir
 (oyunda yazılan ad, yalnızca çocuğun kendi adıysa kullanılır); isim ve şube ekranı sitede açılmaz. Öğretmen okul
 listesini ve This & That ortalamalarını `/ogretmen` sayfasındaki "Okul listesi" sekmesinde görür. Sitenin dışında
 (github.io, dosya olarak açınca) pano yalnızca o cihazdakileri gösterir.
