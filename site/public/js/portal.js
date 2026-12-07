@@ -2,7 +2,7 @@
 // and after logging in the child's own page with the games.
 import { GAMES } from './games.js';
 import { canonUser } from './names.js';
-import { $, ago, registerSW, lockDress, reloadAtOpening } from './util.js';
+import { $, ago, registerSW, lockDress, reloadAtOpening, seasonCountdown } from './util.js';
 import { greet } from './batu.js';
 import { startWorld, startStrip } from './hero.js';
 import { blip, back, buzz, jingle, start as startSound, fanfare, confetti, wipe, soundOn, setSound } from './sfx.js';
@@ -87,6 +87,7 @@ for (const g of GAMES) {
     c.querySelector('.btn').addEventListener('click', toLogin);
   }
   $('gameCards').appendChild(c);
+  seasonCountdown(c, g, 'Friday at 12:00');
   if (!L.locked) preview(scr);
 }
 function preview(scr) {          // only while the screen can be seen; one still picture when motion is turned off
@@ -222,9 +223,10 @@ const playUrl = (g) => '/oyna?oyun=' + encodeURIComponent(g.id);
 function progress(g, summary) {
   const s = summary || '', lv = /Level (\d+)/.exec(s), z = /Zone (\d+)(?:\/(\d+))?/.exec(s), se = /Season (\d+)/.exec(s), st = /(\d+) stars?/.exec(s);
   const p = { stars: st ? +st[1] : 0, season: se ? +se[1] : 0, n: 0, v: 0, label: '' };
-  const lg = g.stages && /^(w+) League/.exec(s), at = lg ? g.stages.findIndex((x) => x.toLowerCase() === lg[1].toLowerCase()) : -1;
+  const lg = g.stages && /^(\w+) League/.exec(s), at = lg ? g.stages.findIndex((x) => x.toLowerCase() === lg[1].toLowerCase()) : -1;
   if (at >= 0) Object.assign(p, { n: g.stages.length, v: at + 1, label: g.stages[at] + ' League · ' + (at + 1) + ' of ' + g.stages.length + (se ? ' · Season ' + se[1] : '') });          // (a game with leagues: Word Cup)
   else if (lv && g.levels) Object.assign(p, { n: g.levels, v: Math.min(+lv[1], g.levels), label: 'Level ' + lv[1] + ' of ' + g.levels });
+  else if (/ finished$/.test(s)) Object.assign(p, { n: 1, v: 1, label: s });          // (a whole season done: a full bar)
   else if (z && z[2]) Object.assign(p, { n: +z[2], v: +z[1], label: 'Season ' + (p.season || 1) + ' · Zone ' + z[1] + ' of ' + z[2] });
   else if (se) p.label = 'Season ' + se[1] + (z ? ' · Zone ' + z[1] : '');
   return p;
@@ -346,6 +348,7 @@ function tile(g, info, isLast, n, p) {          // a game's window, like the log
   a.querySelector('img').src = g.cover;
   a.querySelector('h3').textContent = g.title;
   a.querySelector('.tag').textContent = g.tagline;
+  seasonCountdown(a, g, 'Friday at 12:00 · finish Season 1 to play it');
   const m = a.querySelector('.meter');
   if (p.n) for (let i = 0; i < p.n; i++) { const s = document.createElement('i'); if (i < p.v) s.className = 'on'; m.appendChild(s); }
   else m.remove();

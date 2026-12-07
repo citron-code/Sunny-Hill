@@ -285,6 +285,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 /* A game that has not opened yet: its picture dimmed, two chains crossing it, a padlock, and when it opens (util.js lockDress).
    The art is whole-pixel scaled (--px per art pixel) and cut by the screen's frame. */
+/* a new season on the way (util.js seasonCountdown): a night-blue strip under a game window's head */
+.soon { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 12px 14px 11px; text-align: center;
+  background: var(--ink); color: #fff; box-shadow: 0 var(--px) 0 0 var(--ink); }
+.soon b { font: 400 12px/1 "Press Start 2P", var(--font); letter-spacing: 1px; color: var(--citron); animation: soonBlink 1.4s steps(1, end) infinite; }
+.soon .clock { font: 400 16px/1 "Press Start 2P", var(--font); font-variant-numeric: tabular-nums; }
+.soon small { flex-basis: 100%; font-size: 14px; color: #b6c3ec; }
+@keyframes soonBlink { 60% { color: var(--orange); } }
 .locked img { filter: grayscale(.7) brightness(.55); animation: none !important; transform: scale(1.1) !important; }
 .locked .pips { display: none; }
 .locked .chains, .locked .padlock { position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none; image-rendering: pixelated; background-repeat: no-repeat; background-size: 100% 100%; }
