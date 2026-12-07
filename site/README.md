@@ -47,9 +47,9 @@ It is a date check on the child's own device (`lockOf` in `games.js`, `Date.now(
 
 A game that is new on the site (`noOld: true` in `games.js`) never asks about an "old save" and has no "Get my old save" button.
 
-## Word Cup's class board (ready, not wired)
+## Word Cup's class board (wired 2026-12-07)
 
-The table and the two calls exist, and nothing in the game or the site uses them yet (`WC.board.use({ demo: false, list, submit })` in the game's `js/career/board.js` is the hook that will).
+The game uses the table through the site's bridge (`js/career/board.js` in the Word Cup folder: on a game page with a logged-in child it asks `GET /api/wordcup/board` and sends `POST /api/wordcup/board`). `score` is now the child's MATCH points, a win 3 and a draw 1 (not the word score): it is sent when it changes, and once when the child opens the career home. Anywhere else (a preview page) the game shows a made-up demo class marked DEMO CLASS. `gizlilik.html` says what classmates see.
 
 **Table** `wordcup_board` (`schema.sql`; made by `node site/yayinla.mjs --tablolar`): `student_id` (primary key, one row per student), `name` (the first name shown), `score`, `look` (JSON), `updated_at`. The class is not stored here: it is read from `students.cls` when the board is asked for, so a class change by the teacher is right at once. The row is deleted with the student (`tDelete`).
 
@@ -64,4 +64,4 @@ Before wiring: `gizlilik.html` should say that a child's first name and word sco
 
 ## Word Cup (game files)
 
-`games/word-cup.html` is a copy of Word Cup's own `dist/wordcup.html` (made in `Desktop\Word Cup` with `node tools/build.mjs`; built 2026-12-03 from Word Cup commit 002c01c, everything committed: the 422-question pack, lively Batuhan, the always-on sound, the goal camera fix, the football music). One self-contained file: no music or other files. To update it: build it there, copy it over `games/word-cup.html`, publish. `build.mjs` checks its four save keys and every team id that `games.js` `WORD_CUP_LEAGUE` knows (the summary line "Gold League · Season 3 · Score 840" needs the team's league: if the game's `data/teams.json` changes, change that table too). The five leagues are the child's progress meter (`stages` in `games.js`); a new league means one more entry there.
+`games/word-cup.html` is a copy of Word Cup's own `dist/wordcup.html` (made in `Desktop\Word Cup` with `node tools/build.mjs`; built 2026-12-07 from Word Cup with the server class board wired). One self-contained file: no music or other files. To update it: build it there, copy it over `games/word-cup.html`, publish. `build.mjs` checks its four save keys and every team id that `games.js` `WORD_CUP_LEAGUE` knows (the summary line "Gold League · Season 3 · Score 840" needs the team's league: if the game's `data/teams.json` changes, change that table too). The five leagues are the child's progress meter (`stages` in `games.js`); a new league means one more entry there.

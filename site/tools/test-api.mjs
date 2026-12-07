@@ -227,6 +227,43 @@ r = await T('POST', '/api/teacher/logout', {});
 r = await T('GET', '/api/teacher/students');
 check(r.status === 401, 'teacher logout', r.status);
 
+// ---- tries sent at the same moment are counted one by one
+const db = s.env.DB.sqlite, count = (L, status) => L.filter((x) => x.status === status).length;
+await T('POST', '/api/teacher/login', { password: 'ogretmen-test' });
+r = await T('POST', '/api/teacher/students', { cls: 'X', usernames: ['deneme'] });
+const dn = r.data.created[0];
+const wrongPins = Array.from({ length: 61 }, (_, i) => String(i).padStart(4, '0')).filter((p) => p !== dn.pin).slice(0, 60);
+const tryPin = (pin) => client()('POST', '/api/login', { username: 'deneme', pin });
+let many = await Promise.all(wrongPins.map(tryPin));
+check(count(many, 401) === 4 && count(many, 429) === 56, 'student: many tries at once, only 5 are looked at', [count(many, 401), count(many, 429)]);
+db.prepare('UPDATE students SET fails = 9, locked_until = 0 WHERE username = ?').run('deneme');
+r = await tryPin(wrongPins[0]);
+check(r.status === 429 && r.data.minutes === 60, 'student: an hour after 10 wrong', r.data);
+db.prepare('UPDATE students SET fails = 14, locked_until = 0 WHERE username = ?').run('deneme');
+r = await tryPin(wrongPins[0]);
+check(r.status === 429 && r.data.minutes === 1440, 'student: a day after 15 wrong', r.data);
+db.prepare('UPDATE students SET fails = 4, locked_until = 0 WHERE username = ?').run('deneme');
+r = await tryPin(dn.pin);
+check(r.status === 200 && db.prepare('SELECT fails, locked_until FROM students WHERE username = ?').get('deneme').fails === 0, 'student: the right PIN on the 5th try still works and clears the count', r.data);
+
+const tryPass = (password) => client()('POST', '/api/teacher/login', { password });
+many = await Promise.all(Array.from({ length: 40 }, (_, i) => tryPass('yanlis' + i)));
+check(count(many, 401) === 9 && count(many, 429) === 31, 'teacher: many tries at once, only 10 are looked at', [count(many, 401), count(many, 429)]);
+r = await tryPass('ogretmen-test');
+check(r.status === 429 && r.data.minutes === 10, 'teacher: still locked with the right password', r.data);
+db.prepare("UPDATE kv SET v = json_set(v, '$.until', 1) WHERE k = 'teacher_fails'").run();
+const T2 = client();
+r = await T2('POST', '/api/teacher/login', { password: 'ogretmen-test' });
+check(r.status === 200, 'teacher: open again when the lock has passed', r.data);
+
+// ---- a new teacher password ends the older teacher logins
+s.env.TEACHER_PASSWORD = 'yeni-ogretmen-sifresi';
+r = await T2('GET', '/api/teacher/students');
+check(r.status === 401, 'teacher: a login made with the old password has ended', r.status);
+r = await T2('POST', '/api/teacher/login', { password: 'yeni-ogretmen-sifresi' });
+r = await T2('GET', '/api/teacher/students');
+check(r.status === 200, 'teacher: the new password works', r.status);
+
 s.close();
 console.log(failed ? `API: ${failed} sorun, ${passed} geçti` : `API: hepsi geçti (${passed})`);
 process.exit(failed ? 1 : 0);

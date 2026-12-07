@@ -214,6 +214,24 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, C.sid);
   await sleep(600);
   await C.shot('0-giris-telefon');
+  // after logging in, ?sonra= leads only to a page of this site
+  await C.small(false);
+  const loginThenOn = async (next) => {
+    await C.go(SITE + '/?sonra=' + encodeURIComponent(next));
+    await C.wait(`location.search.includes('sonra=') && (${shown('login')} || ${shown('games')})`, 30000, 'the front page');
+    if (await C.ev(shown('games'))) { await C.ev("document.getElementById('logout').click()"); await C.wait(shown('login')); }
+    await C.ev(`(() => { const i = document.getElementById('user'); i.value = 'alik'; i.dispatchEvent(new Event('input'));
+      [...${JSON.stringify(ALI.pin)}].forEach((d) => document.querySelector('#pad [data-k="' + d + '"]').click()); })()`);
+  };
+  await loginThenOn('/gizlilik');
+  await C.wait(`location.origin === ${JSON.stringify(SITE)} && location.pathname === '/gizlilik'`, 15000, 'the page asked for');
+  check(true, 'girişten sonra istenen sayfaya gitti');
+  const away = OLD.replace('http://', '');
+  for (const [name, next] of [['sekme', '/\t/' + away + '/tasi.html'], ['ters bölü', '/\\' + away + '/tasi.html'], ['tam adres', OLD + '/tasi.html']]) {
+    await loginThenOn(next);
+    await C.wait(shown('games'), 15000, 'the games, not another site (' + name + ')');
+    check((await C.ev('location.origin')) === SITE, 'başka siteye gitmedi: ' + name);
+  }
 
   /* ---------------------------------------------------------------- 6 */
   console.log('6. Öğretmen sayfası');

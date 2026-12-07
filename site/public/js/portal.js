@@ -168,6 +168,15 @@ function fail(text) {
   card.classList.remove('shake'); d.classList.remove('bad'); void card.offsetWidth; card.classList.add('shake'); d.classList.add('bad');
 }
 
+// ?sonra= : where to go after logging in. Only a page of this site: the address is worked out the way the browser
+// will read it (a text that only starts with "/" can still lead elsewhere), and the whole of it is used.
+function ownPage(v) {
+  try {
+    const u = v ? new URL(v, location.origin) : null;
+    return u && u.origin === location.origin ? u.href : '';
+  } catch (e) { return ''; }
+}
+
 async function doLogin(user, p) {
   if (busy) return;
   if (!canonUser(user)) { $('user').focus(); return fail('Type your username first.'); }
@@ -180,9 +189,9 @@ async function doLogin(user, p) {
     remember(u.username);
     S.set('oyunSitesi.kullanici', u.username);
     S.set('oyunSitesi.sinif', u.cls || '');
-    const next = new URLSearchParams(location.search).get('sonra');
+    const next = ownPage(new URLSearchParams(location.search).get('sonra'));
     jingle();
-    if (next && next.startsWith('/') && !next.startsWith('//')) { location.replace(next); return; }
+    if (next) { location.replace(next); return; }
     const me = await S.api('me');
     await teacherReady;
     wipe(() => showGames(me.ok ? me.data : { user: u, games: {} }));
