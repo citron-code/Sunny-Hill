@@ -48,9 +48,15 @@ export const GAMES = [
     accent: '#3f7fd6',
     prefix: 'pq.',
     main: ['pq.unit2.save', 'pq.unit3.save'],
+    // A new season on the way: its windows count down to this moment (Turkey's time), then the countdown is simply gone.
+    // It opens nothing: the game and the site still have to be published by then. Remove it once the season is out.
+    newSeason: '2026-12-11T12:00:00+03:00',
     summary(get) {
       const s2 = parse(get('pq.unit3.save')), s1 = parse(get('pq.unit2.save')), s = s2 || s1;
-      if (!s) return '';
+      if (!s) {          // a finished season takes its save away: the results keep its stars in pq.best (l1, l2)
+        const best = parse(get('pq.best'));
+        return best && best.l2 ? 'Season 2 finished' : best && best.l1 ? 'Season 1 finished' : '';
+      }
       const of = Array.isArray(s.zones) && s.zones.length ? '/' + s.zones.length : '';          // (the save lists every zone of its season)
       return 'Season ' + (s2 ? 2 : 1) + (typeof s.zone === 'number' ? ' · Zone ' + (s.zone + 1) + of : '') + ' · ' + stars(s.stars);
     },
