@@ -142,6 +142,8 @@
       return;
     }
     S.game = g; S.user = user;
+    // the game's class boards, behind the login (server/api.js); outside the site the game shows only this device
+    if (g.board) S.board = { url: '/api/board/' + g.id, cls: S.sectionOf(S.get('oyunSitesi.sinif')), name: function (typed) { return S.shownName(typed, user); } };
     var busy = false, again = false, timer = 0, lastPush = 0, fails = 0, blocked = false, state = 'ok', lastInput = 0, hiddenAt = 0, inflight = null;
 
     /* "played" is when the child last touched this game here, not when it last wrote its save: a game left open on

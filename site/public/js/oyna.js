@@ -11,6 +11,7 @@
    browser) opens it early: this tab is then marked (S.early) and the game's own page lets it in. */
 import { gameById } from './games.js';
 import { CONFIG } from './config.js';
+import { sectionOf } from './names.js';
 import { $, registerSW, lockDress, lockWords, reloadAtOpening } from './util.js';
 
 const S = window.OyunSitesi;
@@ -51,7 +52,7 @@ function play(u) {
   S.set('oyunSitesi.r.' + g.id, String(Date.now()));
   let url = '/oyun/' + g.id + '/';
   if (g.classParam) {                     // "2-A" -> ?sinif=A (the game's class boards)
-    const L = (String(u.cls || '').toLocaleUpperCase('tr-TR').match(/(?:^|[^A-ZÇĞİÖŞÜ])([ABCD])(?![A-ZÇĞİÖŞÜ])/) || [])[1];
+    const L = sectionOf(u.cls);
     if (L) url += '?' + g.classParam + '=' + L;
   }
   location.replace(url);

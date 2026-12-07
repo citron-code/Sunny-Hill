@@ -190,10 +190,31 @@ try {
   const ayseId = (await tApi('GET', 'students')).students.find((x) => x.username === 'aysed').id;
   check((await tApi('GET', 'backups?id=' + ayseId + '&game=sunny-hill')).backups.some((b) => b.reason === 'new-game' && b.summary.includes('2 stars')), 'silinmeden önce bulutta yedeklendi');
   await login(B, 'alik', ALI.pin);
+  // lists this tablet kept from the old public board
+  await B.ev(`for (const k of ['sunnyHill.board.v1.online', 'sunnyHill.board.v1']) localStorage.setItem(k, JSON.stringify([{ id: 'x1', name: 'Eskiad', cls: 'A', look: { school: 1 }, wear: [], rounds: 99 }]))`);
   await B.ev("document.querySelector('.tile[data-oyun=sunny-hill] .btn').click()");
   await B.wait(inSunnyHill(3), 90000, 'Sunny Hill for Ali again (3 stars)');
   check(true, 'Ali aynı tablette kendi kaydıyla (3 yıldız) açıldı');
   check((await summaryOf('aysed', 'sunny-hill')) === 'Level 1 · 2 stars', 'Ayşe\'nin kaydı ayrı duruyor');
+
+  // the class board: behind the login, out of the cloud saves; no name screen
+  const ay = await fetch(SITE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SITE }, body: JSON.stringify({ username: 'aysed', pin: AYSE.pin }) });
+  const ayCookie = ay.headers.getSetCookie()[0].split(';')[0];
+  const ayApi = async (path, body) => (await fetch(SITE + '/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Origin: SITE, Cookie: ayCookie }, body: body ? JSON.stringify(body) : undefined })).json();
+  const ayRev = (await ayApi('save/sunny-hill')).rev;
+  await ayApi('save/sunny-hill', { base: ayRev, played_at: Date.now(), set: { 'sunnyHill.save.v1': JSON.stringify({ v: 1, name: 'Ayşe', stars: 2, isle: { stage: '', pr: { rounds: 3, right: 9, wrong: 1 } }, school: { stage: 'pass', tt: { plays: 4, r: 30, q: 40 } } }) } });
+  check((await B.ev('ScoreBoard.url')) === '/api/board/sunny-hill' && (await B.ev('ScoreBoard.ready() && ScoreBoard.cls() + ScoreBoard.name()')) === 'AAli', 'oyun panoyu siteden alıyor; ad ve şube hesaptan', await B.ev('[ScoreBoard.url, ScoreBoard.cls(), ScoreBoard.name()]'));
+  await B.ev('ScoreBoard.open()');
+  await B.wait("document.getElementById('bdList').textContent.includes('Ayşe')", 15000, 'Ayşe on the board');
+  check(await B.ev("!document.querySelector('#bdClass button')"), 'panoda ad değiştirme düğmesi yok');
+  check(await B.ev("!document.getElementById('bdList').textContent.includes('Eskiad') && localStorage.getItem('sunnyHill.board.v1.online') === null && !JSON.stringify([ScoreBoard.pick(ScoreBoard.cached(), 'school'), ScoreBoard.pick(null, 'isle')]).includes('Eskiad')"), 'eski açık panodan kalan adlar gösterilmiyor');
+  await B.ev('ScoreBoard.close()');
+  check((await B.ev("(async () => { window.dispatchEvent(new Event('pointerdown')); state.isle = Object.assign({ stage: '' }, state.isle, { pr: { rounds: 2, right: 5, wrong: 1 } }); Save.save(); return (await OyunSitesi.flush()).status; })()")) === 200, 'Ali\'nin turları kayıtla gitti');
+  const seen = await ayApi('board/sunny-hill');
+  check(seen.entries.some((x) => x.name === 'Ali' && x.rounds === 2), 'Ayşe, Ali\'yi panoda görüyor', seen);
+  await B.go(OLD + '/sunny-hill.html');
+  await B.wait("location.pathname === '/sunny-hill.html' && !!window.SH && window.SH.booted === true", 90000, 'Sunny Hill at the old address');
+  check((await B.ev('ScoreBoard.url')) === '', 'eski adreste çevrim içi pano yok');
   await only(A);
   await A.go(SITE + '/oyna?oyun=pocket-quest');
   await press(A, 'No, start new');
@@ -242,6 +263,11 @@ try {
   await T.ev("document.getElementById('tPass').value = 'ogretmen-test'; document.getElementById('tForm').requestSubmit()");
   await T.wait(`${shown('tMain')} && document.querySelectorAll('#list tbody tr[data-id]').length === 2`, 10000, 'the list');
   check(await T.ev("document.querySelector('#list tbody').textContent.includes('3 stars')"), 'listede ilerleme görünüyor');
+  await T.ev("document.querySelector('[data-tab=school]').click()");
+  await T.wait("document.getElementById('school').textContent.includes('aysed')", 10000, 'the school list');
+  check(await T.ev("/75%/.test(document.getElementById('school').textContent) && !document.getElementById('school').textContent.includes('alik')"), 'okul listesi: sınavı geçen, oyunlar ve ortalama');
+  await T.shot('4-okul-listesi');
+  await T.ev("document.querySelector('[data-tab=list]').click()");
   await T.ev("document.querySelector('[data-tab=add]').click(); document.getElementById('newCls').value = '2-B'; document.getElementById('newNames').value = 'Can Öztürk\\nElif Şahin\\nCan Özer'; document.getElementById('preview').click()");
   await T.wait("document.querySelectorAll('#previewBox input').length === 3");
   const pre = await T.ev("[...document.querySelectorAll('#previewBox input')].map((i) => i.value)");

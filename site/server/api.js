@@ -11,7 +11,7 @@
    5 wrong: 15 minutes, 10 wrong: an hour, from 15 on: a day each (the teacher can unlock). */
 
 import { GAMES, gameById, ownsKey, summaryOf } from '../shared/games.js';
-import { canonUser, boardName, surnameInitial } from '../shared/names.js';
+import { canonUser, boardName, surnameInitial, sectionOf, shownName } from '../shared/names.js';
 import { CONFIG } from '../shared/config.js';
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -30,6 +30,8 @@ const ROUTES = [
   ['POST', /^\/api\/move\/start$/, moveStart],
   ['GET', /^\/api\/wordcup\/board$/, wcBoard],
   ['POST', /^\/api\/wordcup\/board$/, wcSubmit],
+  ['GET', /^\/api\/board\/sunny-hill$/, shBoard],
+  ['GET', /^\/api\/teacher\/school$/, tSchool],
   ['POST', /^\/api\/teacher\/login$/, tLogin],
   ['GET', /^\/api\/teacher\/me$/, tMe],
   ['POST', /^\/api\/teacher\/logout$/, tLogout],
@@ -369,6 +371,68 @@ async function wcSubmit(req, env) {
     'WHERE wordcup_board.score <> excluded.score OR wordcup_board.look <> excluded.look OR wordcup_board.name <> excluded.name',
   ).bind(st.id, boardName(st.username), Math.max(0, Math.min(1000000, score)), JSON.stringify(cleanLook(b.look)), Date.now()).run();
   return json({ ok: true });
+}
+
+/* ------------------------------------------- Sunny Hill's boards: the Parrot King's board and the school's student list
+   The game sends nothing here: both are read out of the children's cloud saves. Only a logged-in child gets the board;
+   a child is shown by first name and section, with no username or id. The This & That Corner's right answers are for
+   the teacher alone (tSchool). */
+
+const SH_WEAR = ['uniform', 'cape', 'glasses', 'hat', 'crown', 'captain', 'tie'];
+const num = (v) => Math.max(0, Math.min(100000, Math.floor(Number(v)) || 0));
+function parsed(v, empty) {
+  try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : empty; } catch (e) { return empty; }
+}
+
+// each Sunny Hill save's board fields (SQLite reads them out of the save; a broken save counts as empty)
+async function sunnyRows(env) {
+  const field = (path, as) => `json_extract(j.v, '$.${path}') AS ${as}`;
+  return (await env.DB.prepare(
+    'SELECT st.id, st.username, st.cls, m.updated_at, ' + [
+      field('bname', 'bname'), field('name', 'pname'), field('look', 'look'), field('wear', 'wear'), field('unlocked', 'unlocked'),
+      field('isle.pr.rounds', 'rounds'), field('isle.pr.right', 'goods'), field('isle.pr.wrong', 'bads'),
+      field('school.stage', 'stage'), field('school.tt.plays', 'ttp'), field('school.tt.r', 'ttr'), field('school.tt.q', 'ttq'),
+    ].join(', ') +
+    " FROM (SELECT student_id, CASE WHEN json_valid(v) THEN v ELSE '{}' END AS v FROM save_keys WHERE game = 'sunny-hill' AND k = 'sunnyHill.save.v1') j" +
+    " JOIN students st ON st.id = j.student_id LEFT JOIN save_meta m ON m.student_id = st.id AND m.game = 'sunny-hill'",
+  ).all()).results;
+}
+
+function shLook(text) {          // only what the game draws a child from (its lookChoice)
+  const l = parsed(text, {}), out = {};
+  for (const k of ['skin', 'hair', 'outfit', 'body']) if (Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 20) out[k] = l[k];
+  for (const k of ['style', 'clothes']) if (typeof l[k] === 'string' && /^[a-z]{1,12}$/.test(l[k])) out[k] = l[k];
+  return out;
+}
+
+// {entries: [{id, name, cls, look, wear, rounds, right, wrong, t}], all: true}: everyone but the caller (the game adds its own row)
+async function shBoard(req, env) {
+  const me = await needStudent(req, env);
+  const rows = (await sunnyRows(env))
+    .map((r) => ({ ...r, section: sectionOf(r.cls), n: num(r.rounds), passed: r.stage === 'pass' }))
+    .filter((r) => r.section && (r.n || r.passed))
+    .map((r) => ({ ...r, shown: shownName(r.bname || r.pname, r.username) }))
+    .sort((a, b) => b.n - a.n);
+  const twin = (r) => rows.some((x) => x.id !== r.id && x.section === r.section && canonUser(x.shown) === canonUser(r.shown));
+  const entries = rows.filter((r) => r.id !== me.id).slice(0, 200).map((r, i) => {
+    const look = shLook(r.look), wear = parsed(r.wear, {}), unlocked = parsed(r.unlocked, []);
+    if (r.passed) { look.school = 1; if (num(r.ttp)) look.ttp = num(r.ttp); }
+    return {
+      id: 'c' + i, name: twin(r) ? r.shown + ' ' + surnameInitial(r.username) : r.shown, cls: r.section, look,
+      wear: SH_WEAR.filter((id) => wear[id] && Array.isArray(unlocked) && unlocked.includes(id)),
+      rounds: r.n, right: num(r.goods), wrong: num(r.bads), t: r.updated_at || 0,
+    };
+  });
+  return json({ entries, all: true });
+}
+
+// the school's student list for the teacher: who passed the school quiz, and the This & That Corner's games and answers
+async function tSchool(req, env) {
+  await needTeacher(req, env);
+  const students = (await sunnyRows(env)).filter((r) => r.stage === 'pass').map((r) => ({
+    id: r.id, username: r.username, cls: r.cls, plays: num(r.ttp), right: num(r.ttr), asked: num(r.ttq), updated_at: r.updated_at || 0,
+  }));
+  return json({ students });
 }
 
 /* ------------------------------------------- old saves from the old address */

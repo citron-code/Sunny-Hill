@@ -68,7 +68,7 @@ export default async function ({ evaluate, sleep, shot, consoleLog }) {
   await S(`document.querySelector('#ttBtns .done').click()`); await step(0.2);
   await step(0.5); log('after the game Batuhan Teacher goes on:', JSON.stringify(await S('(({ k, coach }) => ({ k, coach }))(SH.ISLE6.tchNow())')));
   log('closed:', await S(`document.getElementById('tt').classList.contains('hidden')`), '| can walk', await S(`(() => { SH.keys.down = 1; SH.step(1 / 30, 15); SH.keys.down = 0; return Math.round(SH.player.y - ${A.star.y}); })()`), '| tags back', await tags());
-  // the student list shows how many games (no scores: the teacher's wish); the sheet also gets right answers / questions, for the teacher's average (tools/board-tt.cjs), most games first in each class
+  // the student list shows how many games (no scores: the teacher's wish); right answers / questions are for the teacher's average (the games site's teacher page), most games first in each class
   await sleep(1400);          // (the 'New best!' word comes a moment after the score)
   log('sent to the list: games', await S('ScoreBoard.entry().look.ttp'), '| no score on the list', await S('ScoreBoard.entry().look.tt === undefined'), '| for the teacher only: right / questions', await S('ScoreBoard.entry().look.ttr + " / " + ScoreBoard.entry().look.ttq'), '| on this device', await S(`JSON.stringify(ScoreBoard.local().map((x) => x.name + ' ' + x.look.ttp))`), '| toast', await S(`document.getElementById('toast').textContent`));
   await S(`localStorage.setItem(ScoreBoard.KEY + '.online', JSON.stringify([

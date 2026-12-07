@@ -23527,9 +23527,11 @@ const SeaPick = {
   },
 };
 
-// ---- the Parrot King's board: how many practice rounds each child has done. Their place, avatar, first name; only their own class.
-// This device; and online when BOARD_URL is the teacher's Google Apps Script web app (tools/scoreboard-apps-script.gs).
-const BOARD_URL = 'https://script.google.com/macros/s/AKfycbwmh_wZCAY9xIxUG1pPTP0_j6osG6ilQbDhFrFzGGj6G_C4VvnESjF6pvmjb7j8Ih_HQw/exec';          // (the teacher's board: a Google Sheet)
+// ---- the Parrot King's board: how many practice rounds each child has done. Their place, avatar, first name, section.
+// Online only on the games site (Citrobit), behind the child's login: the site's script gives OyunSitesi.board =
+// { url, cls, name(typed) } and reads the board out of the cloud saves, so the game sends nothing. Anywhere else: this device only.
+const SITE_BOARD = (window.OyunSitesi && window.OyunSitesi.board) || null;
+const BOARD_URL = SITE_BOARD ? SITE_BOARD.url : '';
 function drawAvatar2D(cv, look, wear) {          // a child's avatar (the look chosen in the creator, and what they wear), in a circle
   const g = cv.getContext('2d'), S = cv.width, L = playerBaseLook(look || {});
   for (const id of wear || []) withAccessory(L, id);
@@ -23542,16 +23544,17 @@ function drawAvatar2D(cv, look, wear) {          // a child's avatar (the look c
 const ScoreBoard = {
   KEY: 'sunnyHill.board.v1', url: BOARD_URL, prev: 'play', after: null, wired: false,
   me() { if (!state.pid) { state.pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); Save.save(); } return state.pid; },
-  cls() {          // the class code: from the link the teacher shares (?sinif=2A), or typed once on the board
-    if (state.cls && this.SECTIONS.indexOf(state.cls) < 0) state.cls = this.clean(state.cls);          // (an older class code: 2A is A; anything else is asked again)
+  cls() {          // the class code: the account's on the site; else from the link the teacher shares (?sinif=2A), or typed once on the board
+    if (SITE_BOARD) return SITE_BOARD.cls;
+    if (state.cls &&this.SECTIONS.indexOf(state.cls) < 0) state.cls = this.clean(state.cls);          // (an older class code: 2A is A; anything else is asked again)
     if (!state.cls) { const q = new URLSearchParams(location.search), c = this.clean(q.get('sinif') || q.get('class') || ''); if (c) { state.cls = c; Save.save(); } }
     return state.cls || '';
   },
   SECTIONS: ['A', 'B', 'C', 'D'], COLORS: { A: '#e8402e', B: '#2f7fd8', C: '#3fbf5a', D: '#f2b400' },
   clean(v) { const m = String(v || '').toLocaleUpperCase('tr').match(/[ABCD]/); return m ? m[0] : ''; },          // (a section: A, B, C or D; "2A" is A)
   cleanName(v) { return String(v || '').replace(/[^\p{L} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12); },
-  name() { return this.cleanName(state.bname) || String(state.name || GAME_CONTENT.defaultName).trim().split(/\s+/)[0].slice(0, 12); },          // (the name chosen for the board; else the first name)
-  ready() { return !!(this.cleanName(state.bname) && this.cls()); },
+  name() { const typed = this.cleanName(state.bname) || String(state.name || GAME_CONTENT.defaultName).trim().split(/\s+/)[0].slice(0, 12); return SITE_BOARD ? SITE_BOARD.name(typed) : typed; },          // (the name chosen for the board, else the first name; on the site only the child's own)
+  ready() { return !!SITE_BOARD || !!(this.cleanName(state.bname) && this.cls()); },          // (on the site there is nothing to ask: the account has both)
   wear() { const w = state.wear || {}; return ['uniform', 'cape', 'glasses', 'hat', 'crown', 'captain', 'tie'].filter((id) => w[id] && (state.unlocked || []).indexOf(id) >= 0); },
   entry() { const p = (state.isle && state.isle.pr) || {}; return { id: this.me(), name: this.name(), cls: this.cls(), look: this.lookOut(), wear: this.wear(), rounds: p.rounds | 0, right: p.right | 0, wrong: p.wrong | 0, t: Date.now() }; },
   lookOut() {          // (school: 1 = passed the school quiz: on the student list; ttp: how many This & That Corner games; ttr / ttq: right answers / questions there, for the teacher only: no list shows them)
@@ -23561,11 +23564,9 @@ const ScoreBoard = {
   },
   ttPlays(x) { return Math.max(0, (x && x.look && x.look.ttp) | 0); },          // (how many games at the This & That Corner: no scores on the list, the teacher's wish)
   local() { try { const d = JSON.parse(localStorage.getItem(this.KEY) || '[]'); return Array.isArray(d) ? d : []; } catch (e) { return []; } },
-  submit() {          // after each round and when a practice ends: here, and online
+  submit() {          // after each round and when a practice ends: kept on this device (on the site the cloud save carries it to the board)
     const e = this.entry(); if (!e.rounds && !e.look.school) return;
     try { const L = this.local().filter((x) => x.id !== e.id); L.push(e); localStorage.setItem(this.KEY, JSON.stringify(L.slice(-300))); } catch (err) { /* no storage */ }
-    if (window.SH_TEST) return;          // (the tests never write to the teacher's sheet)
-    if (this.url && e.cls) fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(e) }).catch(() => {});
   },
   sorted(L) { const acc = (x) => ((x.right | 0) + (x.wrong | 0) ? (x.right | 0) / ((x.right | 0) + (x.wrong | 0)) : 0); return L.slice().sort((a, b) => (b.rounds | 0) - (a.rounds | 0) || acc(b) - acc(a) || (a.t | 0) - (b.t | 0)); },
   wire() { if (this.wired) return; this.wired = true; $('bdOk').addEventListener('click', () => { Sfx.play('tap'); this.close(); }); },
@@ -23583,19 +23584,20 @@ const ScoreBoard = {
     let first = true;          // (the first list at once, while the board is still being opened; a later one only while it is open)
     this.lists((L, note) => { const now = first; first = false; if (now || !$('board').classList.contains('hidden')) (this.kind === 'school' ? this.renderSchool(this.pick(L, 'school'), note) : this.render(this.pick(L, 'isle'), note)); });
   },
-  cached() { try { const c = JSON.parse(localStorage.getItem(this.KEY + '.online') || 'null'); return Array.isArray(c) ? c : null; } catch (e) { return null; } },
+  cacheKey() { return this.KEY + (SITE_BOARD ? '.site' : '.online'); },          // (the site's list has its own place: nothing from the old public board is shown)
+  cached() { try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); return Array.isArray(c) ? c : null; } catch (e) { return null; } },
   lists(cb) {          // the last list seen, at once (null: none yet, this device's), then the online one; the student list by the school is painted again too
     const C = GAME_CONTENT.isle5.board, cache = this.cached();
     cb(cache, this.url ? C.loading : C.device);
     if (!this.url) return;
-    const get = (q) => fetch(this.url + q).then((r) => r.json()), list = (d) => (d && Array.isArray(d.entries) ? d.entries : []);
-    get('').then((d) => (d && d.all ? list(d) : Promise.all(this.SECTIONS.map((k) => get('?cls=' + k))).then((ds) => [].concat(...ds.map(list)))))          // (one request; the four sections with the old script)
-      .then((L) => { try { localStorage.setItem(this.KEY + '.online', JSON.stringify(L.slice(0, 200))); } catch (e) { /* no storage */ } cb(L, ''); if (ISLE6.listCv) ISLE6.paintList(this.pick(L, 'school')); })
+    fetch(this.url, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => (d && Array.isArray(d.entries) ? d.entries : []))          // (everyone but me: pick() adds me)
+      .then((L) =>{ try { localStorage.setItem(this.cacheKey(), JSON.stringify(L.slice(0, 200))); } catch (e) { /* no storage */ } cb(L, ''); if (ISLE6.listCv) ISLE6.paintList(this.pick(L, 'school')); })
       .catch(() => cb(cache, C.offline));
   },
   pick(L, kind) {          // the rows for one board (the online list, or this device's when none), with me as I am now
     const sc = kind === 'school', ok = (x) => this.SECTIONS.indexOf(x.cls) >= 0 && (sc ? !!(x.look && x.look.school) : (x.rounds | 0) > 0);
-    L = (L || this.local()).filter(ok); const me = this.entry();
+    L = (L || (SITE_BOARD ? [] : this.local())).filter(ok); const me = this.entry();          // (on the site only the server's names, never what was typed on this device)
     if (ok(me)) { L = L.filter((x) => x.id !== me.id); L.push(me); }
     return sc ? L.sort((a, b) => String(a.cls).localeCompare(String(b.cls)) || this.ttPlays(b) - this.ttPlays(a) || String(a.name).localeCompare(String(b.name), 'tr')) : this.sorted(L);
   },
@@ -23603,9 +23605,11 @@ const ScoreBoard = {
     const row = $('bdClass'), C = GAME_CONTENT.isle5.board, cls = this.cls(); row.innerHTML = '';
     if (this.ready()) {
       const me = el('span', 'bdMe'); me.appendChild(el('span', '', this.name()));
-      const b = el('span', 'bdBadge', cls); b.style.background = this.COLORS[cls]; me.appendChild(b); row.appendChild(me);
+      if (cls) { const b = el('span', 'bdBadge', cls); b.style.background = this.COLORS[cls]; me.appendChild(b); }
+      row.appendChild(me);
     }
-    const ed = el('button', 'btn blue', '✏️ ' + (this.ready() ? C.profEdit : C.profSet));
+    if (SITE_BOARD) return;          // (on the site the name and class are the account's: nothing to change here)
+    const ed =el('button', 'btn blue', '✏️ ' + (this.ready() ? C.profEdit : C.profSet));
     ed.addEventListener('click', () => { Sfx.play('tap'); const k = this.kind; this.after = null; this.close(); this.profile(() => { if (k === 'school') ISLE6.paintList(this.pick(this.cached(), 'school')); this.open(null, k); }, k); });
     row.appendChild(ed);
   },
@@ -23677,6 +23681,7 @@ const ScoreBoard = {
   },
   close() { $('board').classList.add('hidden'); setMode('play'); Speech.stop(); Hud.cardKey = ''; Hud.refresh(); const f = this.after; this.after = null; if (f) f(); },
 };
+try { localStorage.removeItem(ScoreBoard.KEY + '.online'); } catch (e) { /* no storage */ }          // (a list kept from the old public board: thrown away)
 
 /* ============================== ARAYÜZ ============================== */
 const game = { mode: 'title', t: 0, paused: false, sleepT: 0, ev: 0 };

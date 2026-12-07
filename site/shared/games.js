@@ -20,6 +20,7 @@ export const GAMES = [
     keys: ['sunnyHill.save.v1', 'sunnyHill.save.v1.album'],
     main: ['sunnyHill.save.v1'],   // removed only by "New Game": the cloud keeps a backup first
     classParam: 'sinif',          // the game takes the class from ?sinif=A for its boards
+    board: true,                  // its class boards come from the site, behind the login (server/api.js shBoard)
     needs3d: true,
     levels: 8,                    // how many levels the game has now (the child's page shows Level n of 8). A new level in the game: raise this
                                   // and add its line to summary() below, then publish the site and run yayinla.mjs

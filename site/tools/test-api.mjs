@@ -264,6 +264,36 @@ r = await T2('POST', '/api/teacher/login', { password: 'yeni-ogretmen-sifresi' }
 r = await T2('GET', '/api/teacher/students');
 check(r.status === 200, 'teacher: the new password works', r.status);
 
+// ---- Sunny Hill's boards: read out of the cloud saves, behind the login
+r = await T2('POST', '/api/teacher/students', { cls: '2-A', usernames: ['caglas', 'omerk', 'caglat', 'bozukb'] });
+const kids = r.data.created;
+r = await T2('POST', '/api/teacher/students', { cls: 'TEST', usernames: ['denek'] });
+kids.push(r.data.created[0]);
+const K = [];
+for (const k of kids) { const c = client(); await c('POST', '/api/login', { username: k.username, pin: k.pin }); K.push(c); }
+const shSave = (c, o) => c('POST', '/api/save/' + SH, { base: 0, played_at: Date.now(), set: { 'sunnyHill.save.v1': typeof o === 'string' ? o :
+  JSON.stringify(Object.assign({ v: 1, pid: 'gizli-kimlik', look: { skin: 2, style: 'bob', evil: '<b>' }, wear: { hat: true, crown: true }, unlocked: ['hat'] }, o)) } });
+await shSave(K[0], { bname: 'Çağla', isle: { pr: { rounds: 3, right: 20, wrong: 4 } }, school: { stage: 'pass', tt: { plays: 2, r: 15, q: 20 } } });
+await shSave(K[1], { bname: 'Kaka', isle: { pr: { rounds: 7 } } });
+await shSave(K[2], { name: 'Çağla Test', school: { stage: 'pass' } });
+await shSave(K[3], '{bozuk');
+await shSave(K[4], { bname: 'Denek', isle: { pr: { rounds: 9 } } });
+r = await K[0]('GET', '/api/board/' + SH);
+const E = r.data.entries || [];
+check(r.status === 200 && r.data.all === true && E.map((x) => x.name).join() === 'Omer,Çağla T.', 'sunny board: the others, most rounds first; own name only; twins told apart; no class A-D, not listed', r.data);
+check(E[0].cls === 'A' && E[0].rounds === 7 && E[1].look.school === 1 && E[0].wear.join() === 'hat' && JSON.stringify(Object.keys(E[0].look).sort()) === '["skin","style"]', 'sunny board: only the fields the game draws', E);
+r = await K[1]('GET', '/api/board/' + SH);
+const mineRow = r.data.entries.find((x) => x.name === 'Çağla S.');
+check(!!mineRow && mineRow.look.ttp === 2 && !('ttr' in mineRow.look) && !('ttq' in mineRow.look), 'sunny board: games are shown, right answers are not', r.data);
+check(!/caglas|omerk|caglat|gizli-kimlik|<b>|Kaka|username/.test(JSON.stringify(r.data)), 'sunny board: no usernames, ids or typed other names go out', r.data);
+r = await client()('GET', '/api/board/' + SH);
+check(r.status === 401, 'sunny board: no login, no board', r.status);
+r = await K[0]('GET', '/api/teacher/school');
+check(r.status === 401, 'school list: not for a student', r.status);
+r = await T2('GET', '/api/teacher/school');
+const cs = (r.data.students || []).find((x) => x.username === 'caglas');
+check(r.status === 200 && r.data.students.length === 2 && cs && cs.plays === 2 && cs.right === 15 && cs.asked === 20 && cs.cls === '2-A', 'school list: who passed, games and answers, for the teacher', r.data);
+
 s.close();
 console.log(failed ? `API: ${failed} sorun, ${passed} geçti` : `API: hepsi geçti (${passed})`);
 process.exit(failed ? 1 : 0);
