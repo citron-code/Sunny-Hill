@@ -156,10 +156,14 @@ async function student(req, env) {
   return r && r.expires_at > Date.now() ? r : null;
 }
 
+// A teacher's login is tied to the password it was made with: after a new password (kur.mjs --sifre, or the secret
+// changed on Cloudflare) every older teacher login stops working.
+const teacherHash = (env, t) => sha256(t + '\n' + env.TEACHER_PASSWORD);
+
 async function isTeacher(req, env) {
   const t = cookie(req, 'tid');
-  if (!t) return false;
-  const r = await env.DB.prepare('SELECT expires_at FROM sessions WHERE token_hash = ? AND role = ?').bind(await sha256(t), 'teacher').first();
+  if (!t || !env.TEACHER_PASSWORD) return false;
+  const r = await env.DB.prepare('SELECT expires_at FROM sessions WHERE token_hash = ? AND role = ?').bind(await teacherHash(env, t), 'teacher').first();
   return !!r && r.expires_at > Date.now();
 }
 
@@ -228,20 +232,30 @@ async function health(req, env) {
   return json({ ok: db && !!env.PEPPER && !!env.TEACHER_PASSWORD, db, pepper: !!env.PEPPER, teacher: !!env.TEACHER_PASSWORD });
 }
 
+const lockedFor = (until, now) => json({ error: 'locked', minutes: Math.max(1, Math.ceil((until - now) / MIN)) }, 429);
+
 async function login(req, env) {
   if (!env.PEPPER) return json({ error: 'setup' }, 500);
   const b = await body(req);
   const u = canonUser(b.username), pin = String(b.pin || '').replace(/\D/g, '').slice(0, 8), now = Date.now();
   const st = u ? await env.DB.prepare('SELECT id, username, cls, pin_hash, pin_salt, fails, locked_until FROM students WHERE username = ?').bind(u).first() : null;
-  if (st && st.locked_until > now) return json({ error: 'locked', minutes: Math.ceil((st.locked_until - now) / MIN) }, 429);
+  if (st && st.locked_until > now) return lockedFor(st.locked_until, now);
+  // The try is counted (and the lock set) BEFORE the PIN is looked at, in one statement: tries sent at the same
+  // moment cannot all slip in under the same count. A right PIN puts the count back to 0 below.
+  let tried = null;
+  if (st) {
+    tried = await env.DB.prepare(
+      'UPDATE students SET fails = fails + 1, locked_until = CASE WHEN fails + 1 >= 15 THEN ? WHEN fails + 1 = 10 THEN ? WHEN fails + 1 = 5 THEN ? ELSE 0 END ' +
+      'WHERE id = ? AND locked_until <= ? RETURNING locked_until',
+    ).bind(now + DAY, now + HOUR, now + 15 * MIN, st.id, now).first();
+    if (!tried) {          // another try locked the account a moment ago
+      const l = await env.DB.prepare('SELECT locked_until FROM students WHERE id = ?').bind(st.id).first();
+      return lockedFor(l ? l.locked_until : 0, now);
+    }
+  }
   const h = await pinHash(env, st ? st.pin_salt : 'none', pin);          // (the same work for a name that is not there)
   if (!st || !same(h, st.pin_hash)) {
-    if (st) {
-      const f = st.fails + 1, mins = f >= 15 ? 1440 : f === 10 ? 60 : f === 5 ? 15 : 0;
-      await env.DB.prepare('UPDATE students SET fails = ?, locked_until = ? WHERE id = ?').bind(f, mins ? now + mins * MIN : 0, st.id).run();
-      if (mins) return json({ error: 'locked', minutes: mins }, 429);
-    }
-    return json({ error: 'wrong' }, 401);
+    return tried && tried.locked_until > now ? lockedFor(tried.locked_until, now) : json({ error: 'wrong' }, 401);
   }
   const t = await newSession(env, 'student', st.id, STUDENT_DAYS);
   await env.DB.prepare('UPDATE students SET fails = 0, locked_until = 0, last_login = ? WHERE id = ?').bind(now, st.id).run();
@@ -411,23 +425,30 @@ async function moveFinish(req, env) {
 
 async function tLogin(req, env) {
   if (!env.TEACHER_PASSWORD) return json({ error: 'setup' }, 500);
-  const now = Date.now();
-  const row = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind('teacher_fails').first();
-  const L = row ? JSON.parse(row.v) : { n: 0, until: 0 };
-  if (L.until > now) return json({ error: 'locked', minutes: Math.ceil((L.until - now) / MIN) }, 429);
-  const b = await body(req);
+  const b = await body(req), now = Date.now();
+  // As for the children: the try is counted first, in one statement. kv 'teacher_fails' = {n, until}: the 10th try
+  // starts a 10-minute lock; while it lasts the statement changes nothing and answers no row.
+  const tried = await env.DB.prepare(
+    "INSERT INTO kv (k, v) VALUES ('teacher_fails', json_object('n', 1, 'until', 0)) ON CONFLICT (k) DO UPDATE SET v = " +
+    "CASE WHEN json_extract(kv.v, '$.n') + 1 >= 10 THEN json_object('n', 0, 'until', ?) ELSE json_object('n', json_extract(kv.v, '$.n') + 1, 'until', 0) END " +
+    "WHERE json_extract(kv.v, '$.until') <= ? RETURNING v",
+  ).bind(now + 10 * MIN, now).first();
+  if (!tried) {
+    const row = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind('teacher_fails').first();
+    return lockedFor(row ? JSON.parse(row.v).until : 0, now);
+  }
   if (!same(await sha256(String(b.password || '')), await sha256(env.TEACHER_PASSWORD))) {
-    L.n = (L.n | 0) + 1;
-    if (L.n >= 10) { L.n = 0; L.until = now + 10 * MIN; }
-    await env.DB.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').bind('teacher_fails', JSON.stringify(L)).run();
-    return L.until > now ? json({ error: 'locked', minutes: 10 }, 429) : json({ error: 'wrong' }, 401);
+    const until = JSON.parse(tried.v).until;
+    return until > now ? lockedFor(until, now) : json({ error: 'wrong' }, 401);
   }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('teacher_fails'),
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
     env.DB.prepare('DELETE FROM codes WHERE expires_at < ?').bind(now),
   ]);
-  const t = await newSession(env, 'teacher', 0, TEACHER_DAYS);
+  const t = token(32);
+  await env.DB.prepare('INSERT INTO sessions (token_hash, role, student_id, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await teacherHash(env, t), 'teacher', 0, now + TEACHER_DAYS * DAY).run();
   return json({ ok: true }, 200, { 'Set-Cookie': setCookie(req, 'tid', t, TEACHER_DAYS * 86400, '/api/teacher') });
 }
 
@@ -439,7 +460,7 @@ async function tMe(req, env) {
 
 async function tLogout(req, env) {
   const t = cookie(req, 'tid');
-  if (t) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(t)).run();
+  if (t) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await teacherHash(env, t)).run();
   return json({ ok: true }, 200, { 'Set-Cookie': setCookie(req, 'tid', '', 0, '/api/teacher') });
 }
 
